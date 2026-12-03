@@ -1,19 +1,14 @@
 from pathlib import Path
 import uuid
+from bson.binary import Binary
 import cloudinary
 import cloudinary.uploader
 from fastapi import HTTPException, UploadFile, status
 
 from app.config import get_settings
+from app.database import get_db
 
 ALLOWED_IMAGE_TYPES = {"image/jpeg", "image/jpg", "image/png", "image/webp", "image/gif"}
-EXT_BY_TYPE = {
-    "image/jpeg": ".jpg",
-    "image/jpg": ".jpg",
-    "image/png": ".png",
-    "image/webp": ".webp",
-    "image/gif": ".gif",
-}
 MAX_IMAGE_BYTES = 5 * 1024 * 1024  # 5 MB
 LOCAL_UPLOADS_DIR = Path(__file__).resolve().parent.parent.parent / "uploads"
 
@@ -45,7 +40,7 @@ def _configure_cloudinary() -> None:
 
 
 async def upload_image(file: UploadFile, folder: str = "borrowbuddy/items") -> tuple[str, str]:
-    """Validate and upload an image to Cloudinary, or store locally if Cloudinary is unconfigured."""
+    """Validate and upload an image to Cloudinary, or store in MongoDB fallback when unconfigured."""
     if file.content_type not in ALLOWED_IMAGE_TYPES:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -65,11 +60,17 @@ async def upload_image(file: UploadFile, folder: str = "borrowbuddy/items") -> t
         )
 
     if not _has_cloudinary_credentials():
-        LOCAL_UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
-        ext = EXT_BY_TYPE.get(file.content_type, ".jpg")
-        filename = f"{uuid.uuid4().hex}{ext}"
-        (LOCAL_UPLOADS_DIR / filename).write_bytes(contents)
-        return f"http://localhost:8000/uploads/{filename}", f"local:{filename}"
+        file_id = uuid.uuid4().hex
+        db = get_db()
+        db.uploads.insert_one(
+            {
+                "_id": file_id,
+                "folder": folder,
+                "content_type": file.content_type,
+                "data": Binary(contents),
+            }
+        )
+        return f"/api/uploads/{file_id}", f"db:{file_id}"
 
     _configure_cloudinary()
 
@@ -96,18 +97,25 @@ async def upload_image(file: UploadFile, folder: str = "borrowbuddy/items") -> t
 
 
 async def upload_item_image(file: UploadFile) -> tuple[str, str]:
-    """Validate and upload an item image to Cloudinary or local uploads."""
+    """Validate and upload an item image to Cloudinary or fallback storage."""
     return await upload_image(file, folder="borrowbuddy/items")
 
 
 async def upload_profile_image(file: UploadFile) -> tuple[str, str]:
-    """Validate and upload a student photograph to Cloudinary or local uploads."""
+    """Validate and upload a student photograph to Cloudinary or fallback storage."""
     return await upload_image(file, folder="borrowbuddy/avatars")
 
 
 def delete_item_image(public_id: str | None) -> None:
-    """Best-effort removal of an image from Cloudinary or local uploads."""
+    """Best-effort removal of an image from Cloudinary or fallback storage."""
     if not public_id:
+        return
+    if public_id.startswith("db:"):
+        file_id = public_id.removeprefix("db:")
+        try:
+            get_db().uploads.delete_one({"_id": file_id})
+        except Exception:
+            pass
         return
     if public_id.startswith("local:"):
         filename = public_id.removeprefix("local:")

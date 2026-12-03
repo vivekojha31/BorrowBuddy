@@ -247,3 +247,26 @@ def test_full_borrowing_lifecycle_and_constraints(client: TestClient):
     assert profile["user"]["hostel"] == "GH1"
     assert len(profile["reviews"]) == 1
     assert len(profile["transactions"]) == 1
+
+
+def test_fallback_db_upload_serves_image_bytes(monkeypatch):
+    mongo_client = mongomock.MongoClient()
+    db = mongo_client["borrowbuddy_upload_test"]
+    ensure_indexes(db)
+    set_database(db)
+
+    from app.services import cloudinary_service
+
+    monkeypatch.setattr(cloudinary_service, "_has_cloudinary_credentials", lambda: False)
+
+    with TestClient(app) as test_client:
+        reg = _register(test_client, "Upload User", "upload@campus.edu", "1220000055")
+        photo_url = reg["user"]["photo_url"]
+        assert photo_url.startswith("/api/uploads/")
+
+        img_res = test_client.get(photo_url)
+        assert img_res.status_code == 200
+        assert img_res.content == b"fake-avatar-bytes"
+        assert img_res.headers["content-type"].startswith("image/jpeg")
+
+    set_database(None)

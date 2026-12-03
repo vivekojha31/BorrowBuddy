@@ -5,7 +5,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.config import get_settings
 from app.database import close_mongo_connection, connect_to_mongo, get_db, is_using_mock_db
-from app.routes import auth, items, requests, reviews, users
+from app.routes import auth, items, requests, reviews, uploads, users
 from app.services.cloudinary_service import LOCAL_UPLOADS_DIR
 
 
@@ -37,6 +37,7 @@ app.include_router(items.router, prefix="/api")
 app.include_router(requests.router, prefix="/api")
 app.include_router(users.router, prefix="/api")
 app.include_router(reviews.router, prefix="/api")
+app.include_router(uploads.router, prefix="/api")
 
 LOCAL_UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
 app.mount("/uploads", StaticFiles(directory=str(LOCAL_UPLOADS_DIR)), name="uploads")

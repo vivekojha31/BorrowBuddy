@@ -23,7 +23,7 @@ import EmptyState from '../components/common/EmptyState';
 import Spinner from '../components/common/Spinner';
 import RequestRowCard from '../components/dashboard/RequestRowCard';
 import ReviewModal from '../components/profile/ReviewModal';
-import { getErrorMessage } from '../utils/formatters';
+import { getErrorMessage, resolveMediaUrl } from '../utils/formatters';
 
 const TABS = [
   { id: 'listed', label: 'My Listed Items', icon: Package },
@@ -211,7 +211,7 @@ export default function DashboardPage() {
                   <div className="flex items-center gap-4">
                     <Link to={`/items/${item.id}`} className="shrink-0">
                       <img
-                        src={item.image_url}
+                        src={resolveMediaUrl(item.image_url)}
                         alt={item.name}
                         className="h-16 w-20 rounded-lg border border-slate-200 object-cover"
                       />

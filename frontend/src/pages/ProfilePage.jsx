@@ -7,7 +7,7 @@ import Alert from '../components/common/Alert';
 import EmptyState from '../components/common/EmptyState';
 import Spinner from '../components/common/Spinner';
 import StatusBadge from '../components/common/StatusBadge';
-import { formatDate, formatDateTime, getErrorMessage } from '../utils/formatters';
+import { formatDate, formatDateTime, getErrorMessage, resolveMediaUrl } from '../utils/formatters';
 
 export default function ProfilePage() {
   const { userId } = useParams();
@@ -61,7 +61,7 @@ export default function ProfilePage() {
           <div className="flex items-center gap-4">
             {user.photo_url ? (
               <img
-                src={user.photo_url}
+                src={resolveMediaUrl(user.photo_url)}
                 alt={user.name}
                 className="h-16 w-16 shrink-0 rounded-full border border-slate-200 object-cover"
               />

@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { Calendar, Check, RotateCcw, Star, X } from 'lucide-react';
 import StatusBadge from '../common/StatusBadge';
-import { formatDate } from '../../utils/formatters';
+import { formatDate, resolveMediaUrl } from '../../utils/formatters';
 
 export default function RequestRowCard({
   request,
@@ -23,7 +23,7 @@ export default function RequestRowCard({
         {request.item?.image_url && (
           <Link to={`/items/${request.item.id}`} className="shrink-0">
             <img
-              src={request.item.image_url}
+              src={resolveMediaUrl(request.item.image_url)}
               alt={request.item.name}
               className="h-16 w-20 rounded-lg border border-slate-200 object-cover"
             />

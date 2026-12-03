@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { Star, User } from 'lucide-react';
+import { resolveMediaUrl } from '../../utils/formatters';
 
 export default function ItemCard({ item }) {
   return (
@@ -9,7 +10,7 @@ export default function ItemCard({ item }) {
     >
       <div className="relative aspect-[4/3] w-full overflow-hidden bg-slate-100">
         <img
-          src={item.image_url}
+          src={resolveMediaUrl(item.image_url)}
           alt={item.name}
           className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.02]"
           loading="lazy"
@@ -42,7 +43,7 @@ export default function ItemCard({ item }) {
             <div className="flex items-center gap-1.5 truncate">
               {item.owner.photo_url ? (
                 <img
-                  src={item.owner.photo_url}
+                  src={resolveMediaUrl(item.owner.photo_url)}
                   alt={item.owner.name}
                   className="h-4 w-4 shrink-0 rounded-full object-cover"
                 />

@@ -5,7 +5,7 @@ import { createItem, fetchItemById, updateItem } from '../api/itemsApi';
 import Alert from '../components/common/Alert';
 import Spinner from '../components/common/Spinner';
 import { ITEM_CATEGORIES, ITEM_CONDITIONS } from '../utils/constants';
-import { getErrorMessage } from '../utils/formatters';
+import { getErrorMessage, resolveMediaUrl } from '../utils/formatters';
 
 export default function AddItemPage() {
   const { itemId } = useParams();
@@ -39,7 +39,7 @@ export default function AddItemPage() {
           condition: data.condition,
           is_available: data.is_available,
         });
-        setPreviewUrl(data.image_url);
+        setPreviewUrl(resolveMediaUrl(data.image_url));
       } catch (err) {
         if (active) setError(getErrorMessage(err, 'Unable to load item details.'));
       } finally {

@@ -6,7 +6,7 @@ import { createBorrowRequest } from '../api/requestsApi';
 import { useAuth } from '../context/AuthContext';
 import Alert from '../components/common/Alert';
 import Spinner from '../components/common/Spinner';
-import { formatDate, getErrorMessage, getTodayInputDate } from '../utils/formatters';
+import { formatDate, getErrorMessage, getTodayInputDate, resolveMediaUrl } from '../utils/formatters';
 
 export default function ItemDetailPage() {
   const { itemId } = useParams();
@@ -114,7 +114,7 @@ export default function ItemDetailPage() {
           <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
             <div className="aspect-[4/3] w-full bg-slate-100">
               <img
-                src={item.image_url}
+                src={resolveMediaUrl(item.image_url)}
                 alt={item.name}
                 className="h-full w-full object-cover"
               />
@@ -155,7 +155,7 @@ export default function ItemDetailPage() {
                 <div className="flex items-center gap-3">
                   {item.owner.photo_url ? (
                     <img
-                      src={item.owner.photo_url}
+                      src={resolveMediaUrl(item.owner.photo_url)}
                       alt={item.owner.name}
                       className="h-12 w-12 shrink-0 rounded-full border border-slate-200 object-cover"
                     />

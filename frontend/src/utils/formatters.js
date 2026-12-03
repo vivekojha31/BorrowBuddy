@@ -39,3 +39,17 @@ export function getErrorMessage(error, fallback = 'Something went wrong. Please 
   }
   return error?.message || fallback;
 }
+
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api';
+const API_ORIGIN = API_BASE_URL.replace(/\/api\/?$/, '');
+
+export function resolveMediaUrl(url) {
+  if (!url) return '';
+  if (url.startsWith('blob:') || url.startsWith('data:')) return url;
+  if (url.startsWith('http://localhost:8000')) {
+    return `${API_ORIGIN}${url.slice('http://localhost:8000'.length)}`;
+  }
+  if (url.startsWith('http://') || url.startsWith('https://')) return url;
+  if (url.startsWith('/')) return `${API_ORIGIN}${url}`;
+  return url;
+}

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { Compass, LayoutDashboard, LogOut, Menu, PackagePlus, Repeat, User, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { resolveMediaUrl } from '../../utils/formatters';
 
 export default function Navbar() {
   const { isAuthenticated, user, logout } = useAuth();
@@ -54,7 +55,7 @@ export default function Navbar() {
               <NavLink to={`/profile/${user.id}`} className={navLinkClass}>
                 {user.photo_url ? (
                   <img
-                    src={user.photo_url}
+                    src={resolveMediaUrl(user.photo_url)}
                     alt={user.name}
                     className="h-5 w-5 rounded-full object-cover"
                   />
