@@ -36,11 +36,11 @@ def _validate_hostel_and_reg(hostel: str, registration_number: str) -> tuple[str
             detail=f"Hostel must be one of: {', '.join(ALLOWED_HOSTELS)}.",
         )
 
-    clean_reg = registration_number.strip().upper()
-    if len(clean_reg) != 8 or not re.fullmatch(r"[A-Z0-9]{8}", clean_reg):
+    clean_reg = registration_number.strip()
+    if len(clean_reg) != 8 or not re.fullmatch(r"\d{8}", clean_reg):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Registration number must be exactly 8 alphanumeric characters.",
+            detail="Registration number must be exactly 8 numeric digits.",
         )
     return clean_hostel, clean_reg
 

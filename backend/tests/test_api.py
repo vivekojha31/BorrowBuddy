@@ -75,7 +75,7 @@ def test_full_borrowing_lifecycle_and_constraints(client: TestClient):
             "password": "password123",
             "department": "CSE",
             "hostel": "BH1",
-            "registration_number": "12345",
+            "registration_number": "1234ABCD",
         },
         files={"photo": ("avatar.jpg", b"fake-avatar-bytes", "image/jpeg")},
     )

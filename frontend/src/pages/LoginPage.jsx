@@ -51,9 +51,9 @@ export default function LoginPage() {
     e.preventDefault();
     setError('');
 
-    const cleanReg = form.registration_number.trim().toUpperCase();
-    if (!/^[A-Z0-9]{8}$/.test(cleanReg)) {
-      setError('Registration number must be exactly 8 alphanumeric characters.');
+    const cleanReg = form.registration_number.trim();
+    if (!/^\d{8}$/.test(cleanReg)) {
+      setError('Registration number must be exactly 8 numeric digits.');
       return;
     }
     if (!photoFile) {
@@ -139,6 +139,8 @@ export default function LoginPage() {
               <input
                 id="login-regno"
                 type="text"
+                inputMode="numeric"
+                pattern="\d{8}"
                 required
                 minLength={8}
                 maxLength={8}
@@ -146,11 +148,11 @@ export default function LoginPage() {
                 onChange={(e) =>
                   setForm({
                     ...form,
-                    registration_number: e.target.value.replace(/[^a-zA-Z0-9]/g, '').toUpperCase(),
+                    registration_number: e.target.value.replace(/\D/g, ''),
                   })
                 }
-                placeholder="8 characters"
-                className="mt-1.5 w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm uppercase tracking-wider text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                placeholder="8 digits"
+                className="mt-1.5 w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm tracking-wider text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
               />
             </div>
           </div>
