@@ -1,0 +1,41 @@
+export function formatDate(dateStr) {
+  if (!dateStr) return '—';
+  const parsed = new Date(`${dateStr}T00:00:00`);
+  if (Number.isNaN(parsed.getTime())) return dateStr;
+  return parsed.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+}
+
+export function formatDateTime(isoStr) {
+  if (!isoStr) return '—';
+  const parsed = new Date(isoStr);
+  if (Number.isNaN(parsed.getTime())) return isoStr;
+  return parsed.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+}
+
+export function getTodayInputDate() {
+  const now = new Date();
+  const yyyy = now.getFullYear();
+  const mm = String(now.getMonth() + 1).padStart(2, '0');
+  const dd = String(now.getDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+export function getErrorMessage(error, fallback = 'Something went wrong. Please try again.') {
+  if (!error?.response) {
+    return 'Cannot reach the BorrowBuddy backend API. Make sure the FastAPI server is running on http://localhost:8000.';
+  }
+  const detail = error.response.data?.detail;
+  if (typeof detail === 'string') return detail;
+  if (Array.isArray(detail) && detail.length > 0) {
+    return detail.map((d) => d.msg || d).join(', ');
+  }
+  return error?.message || fallback;
+}
