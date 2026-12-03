@@ -288,28 +288,23 @@ def test_login_without_reuploading_photo_and_forgot_password(client: TestClient)
     assert login_no_photo.status_code == 200, login_no_photo.text
     assert login_no_photo.json()["user"]["photo_url"] == user["user"]["photo_url"]
 
-    # Wrong registration number / hostel on forgot-password fails
+    # Unknown email on forgot-password fails with 404
     bad_verify = client.post(
         "/api/auth/forgot-password",
-        json={
-            "email": "reset@campus.edu",
-            "hostel": "BH1",
-            "registration_number": "12505012",
-        },
+        json={"email": "missing@campus.edu"},
     )
-    assert bad_verify.status_code == 400
+    assert bad_verify.status_code == 404
 
-    # Correct details return a reset_token
+    # Registered email returns a reset_link with ?token= when SMTP is unconfigured
     verify_res = client.post(
         "/api/auth/forgot-password",
-        json={
-            "email": "reset@campus.edu",
-            "hostel": "BH4",
-            "registration_number": "12505012",
-        },
+        json={"email": "reset@campus.edu"},
     )
     assert verify_res.status_code == 200, verify_res.text
-    reset_token = verify_res.json()["reset_token"]
+    verify_data = verify_res.json()
+    assert verify_data["email_sent"] is False
+    assert "/reset-password?token=" in verify_data["reset_link"]
+    reset_token = verify_data["reset_link"].split("token=")[-1]
 
     # Normal access token cannot be used as reset token
     wrong_tok = client.post(

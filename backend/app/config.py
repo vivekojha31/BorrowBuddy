@@ -1,9 +1,5 @@
 from functools import lru_cache
-from pathlib import Path
 from pydantic_settings import BaseSettings, SettingsConfigDict
-
-BACKEND_DIR = Path(__file__).resolve().parent.parent
-ROOT_DIR = BACKEND_DIR.parent
 
 
 class Settings(BaseSettings):
@@ -23,15 +19,22 @@ class Settings(BaseSettings):
     CORS_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173"
     ALLOWED_EMAIL_DOMAINS: str = ""
 
+    FRONTEND_URL: str = ""
+    SMTP_HOST: str = ""
+    SMTP_PORT: int = 587
+    SMTP_USER: str = ""
+    SMTP_PASSWORD: str = ""
+    SMTP_FROM: str = ""
+
     model_config = SettingsConfigDict(
-        env_file=(str(ROOT_DIR / ".env"), str(BACKEND_DIR / ".env"), ".env"),
+        env_file=".env",
         env_file_encoding="utf-8",
         extra="ignore",
     )
 
     @property
     def cors_origins_list(self) -> list[str]:
-        return [origin.strip() for origin in self.CORS_ORIGINS.split(",") if origin.strip()]
+        return [origin.strip().rstrip("/") for origin in self.CORS_ORIGINS.split(",") if origin.strip()]
 
     @property
     def allowed_domains_list(self) -> list[str]:
@@ -40,6 +43,16 @@ class Settings(BaseSettings):
             for domain in self.ALLOWED_EMAIL_DOMAINS.split(",")
             if domain.strip()
         ]
+
+    @property
+    def frontend_base_url(self) -> str:
+        if self.FRONTEND_URL.strip():
+            return self.FRONTEND_URL.strip().rstrip("/")
+        origins = self.cors_origins_list
+        for origin in origins:
+            if "localhost" not in origin and "127.0.0.1" not in origin:
+                return origin
+        return origins[0] if origins else "http://localhost:5173"
 
 
 @lru_cache

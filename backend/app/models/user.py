@@ -38,15 +38,14 @@ class AuthResponse(BaseModel):
     user: UserPublic
 
 
-class ForgotPasswordVerifyRequest(BaseModel):
+class ForgotPasswordRequest(BaseModel):
     email: EmailStr
-    hostel: str = Field(..., min_length=2, max_length=30)
-    registration_number: str = Field(..., min_length=8, max_length=8)
 
 
-class ForgotPasswordVerifyResponse(BaseModel):
-    reset_token: str
+class ForgotPasswordResponse(BaseModel):
     message: str
+    email_sent: bool = False
+    reset_link: str | None = None
 
 
 class ResetPasswordRequest(BaseModel):

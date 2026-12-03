@@ -12,12 +12,13 @@ from app.dependencies import get_current_user
 from app.models.user import (
     ALLOWED_HOSTELS,
     AuthResponse,
-    ForgotPasswordVerifyRequest,
-    ForgotPasswordVerifyResponse,
+    ForgotPasswordRequest,
+    ForgotPasswordResponse,
     ResetPasswordRequest,
     UserPublic,
 )
 from app.services.cloudinary_service import delete_item_image, upload_profile_image
+from app.services.email_service import is_smtp_configured, send_password_reset_email
 from app.utils.security import (
     create_access_token,
     create_password_reset_token,
@@ -214,32 +215,41 @@ def get_me(current_user: dict = Depends(get_current_user)):
     return UserPublic(**serialize_user(current_user))
 
 
-@router.post("/forgot-password", response_model=ForgotPasswordVerifyResponse)
-def forgot_password_verify(
-    payload: ForgotPasswordVerifyRequest,
+@router.post("/forgot-password", response_model=ForgotPasswordResponse)
+def forgot_password(
+    payload: ForgotPasswordRequest,
     db: Database = Depends(get_db),
 ):
-    """Verify student identity (email, hostel, 8-digit registration number) and issue a reset token."""
+    """Send a password reset link to the student's registered email address."""
     clean_email = _validate_email(str(payload.email))
-    clean_hostel, clean_reg = _validate_hostel_and_reg(
-        payload.hostel, payload.registration_number
-    )
-
     user_doc = db.users.find_one({"email": clean_email})
-    if (
-        not user_doc
-        or user_doc.get("hostel") != clean_hostel
-        or user_doc.get("registration_number") != clean_reg
-    ):
+    if not user_doc:
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="No student account matched that email, hostel, and registration number.",
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No student account found with this email address. Please sign up first.",
         )
 
+    settings = get_settings()
     reset_token = create_password_reset_token(str(user_doc["_id"]))
-    return ForgotPasswordVerifyResponse(
-        reset_token=reset_token,
-        message="Identity verified. You can now set a new password.",
+    reset_link = f"{settings.frontend_base_url}/reset-password?token={reset_token}"
+
+    if is_smtp_configured():
+        try:
+            send_password_reset_email(clean_email, user_doc.get("name", "Student"), reset_link)
+        except Exception as exc:
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail="Failed to send password reset email. Please check SMTP configuration.",
+            ) from exc
+        return ForgotPasswordResponse(
+            message=f"Password reset link has been sent to {clean_email}.",
+            email_sent=True,
+        )
+
+    return ForgotPasswordResponse(
+        message="SMTP email is not configured on the server yet. Open the reset link below to reset your password:",
+        email_sent=False,
+        reset_link=reset_link,
     )
 
 
