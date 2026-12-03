@@ -52,8 +52,8 @@ export default function LoginPage() {
     setError('');
 
     const cleanReg = form.registration_number.trim().toUpperCase();
-    if (!/^[A-Z0-9]{10}$/.test(cleanReg)) {
-      setError('Registration number must be exactly 10 alphanumeric characters.');
+    if (!/^[A-Z0-9]{8}$/.test(cleanReg)) {
+      setError('Registration number must be exactly 8 alphanumeric characters.');
       return;
     }
     if (!photoFile) {
@@ -85,7 +85,7 @@ export default function LoginPage() {
         <div className="mb-6">
           <h1 className="text-2xl font-bold text-slate-900">Welcome back</h1>
           <p className="mt-1 text-sm text-slate-500">
-            Log in with your college email, hostel, registration number, and photograph.
+            Log in with your email, hostel, registration number, and photograph.
           </p>
         </div>
 
@@ -94,7 +94,7 @@ export default function LoginPage() {
         <form onSubmit={handleSubmit} className="mt-5 space-y-4">
           <div>
             <label htmlFor="login-email" className="block text-sm font-medium text-slate-700">
-              College Email
+              Email
             </label>
             <input
               id="login-email"
@@ -133,15 +133,15 @@ export default function LoginPage() {
                   Reg. Number
                 </label>
                 <span className="text-xs text-slate-400">
-                  {form.registration_number.trim().length}/10
+                  {form.registration_number.trim().length}/8
                 </span>
               </div>
               <input
                 id="login-regno"
                 type="text"
                 required
-                minLength={10}
-                maxLength={10}
+                minLength={8}
+                maxLength={8}
                 value={form.registration_number}
                 onChange={(e) =>
                   setForm({
@@ -149,7 +149,7 @@ export default function LoginPage() {
                     registration_number: e.target.value.replace(/[^a-zA-Z0-9]/g, '').toUpperCase(),
                   })
                 }
-                placeholder="10 characters"
+                placeholder="8 characters"
                 className="mt-1.5 w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm uppercase tracking-wider text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
               />
             </div>

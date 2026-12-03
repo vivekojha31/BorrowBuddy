@@ -24,7 +24,7 @@ def _validate_email(email: str) -> str:
     except ValidationError as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Please enter a valid college email address.",
+            detail="Please enter a valid email address.",
         ) from exc
 
 
@@ -37,10 +37,10 @@ def _validate_hostel_and_reg(hostel: str, registration_number: str) -> tuple[str
         )
 
     clean_reg = registration_number.strip().upper()
-    if len(clean_reg) != 10 or not re.fullmatch(r"[A-Z0-9]{10}", clean_reg):
+    if len(clean_reg) != 8 or not re.fullmatch(r"[A-Z0-9]{8}", clean_reg):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Registration number must be exactly 10 alphanumeric characters.",
+            detail="Registration number must be exactly 8 alphanumeric characters.",
         )
     return clean_hostel, clean_reg
 
@@ -56,7 +56,7 @@ async def register(
     photo: UploadFile = File(...),
     db: Database = Depends(get_db),
 ):
-    """Register a new college student account with hostel, 10-char registration number, and photograph."""
+    """Register a new student account with hostel, 8-char registration number, and photograph."""
     clean_name = name.strip()
     clean_dept = department.strip()
     if len(clean_name) < 2 or len(clean_name) > 80:
@@ -94,7 +94,7 @@ async def register(
     if db.users.find_one({"email": clean_email}):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="An account with this college email already exists.",
+            detail="An account with this email already exists.",
         )
     if db.users.find_one({"registration_number": clean_reg}):
         raise HTTPException(
@@ -124,7 +124,7 @@ async def register(
         delete_item_image(photo_public_id)
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="An account with this college email or registration number already exists.",
+            detail="An account with this email or registration number already exists.",
         ) from exc
 
     user_doc["_id"] = result.inserted_id
@@ -141,7 +141,7 @@ async def login(
     photo: UploadFile | None = File(default=None),
     db: Database = Depends(get_db),
 ):
-    """Authenticate a student and verify/update hostel, 10-char registration number, and photograph."""
+    """Authenticate a student and verify/update hostel, 8-char registration number, and photograph."""
     clean_email = _validate_email(email)
     clean_hostel, clean_reg = _validate_hostel_and_reg(hostel, registration_number)
 

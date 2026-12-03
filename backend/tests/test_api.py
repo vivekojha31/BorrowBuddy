@@ -82,12 +82,12 @@ def test_full_borrowing_lifecycle_and_constraints(client: TestClient):
     assert bad_reg.status_code == 400
 
     # 2. Register owner and two borrowers
-    owner = _register(client, "Alice Owner", "alice@campus.edu", "1220000001", "GH1", "Physics")
-    borrower1 = _register(client, "Bob Borrower", "bob@campus.edu", "1220000002", "BH2", "Math")
-    borrower2 = _register(client, "Cara Student", "cara@campus.edu", "1220000003", "GH2", "Chemistry")
+    owner = _register(client, "Alice Owner", "alice@campus.edu", "12200001", "GH1", "Physics")
+    borrower1 = _register(client, "Bob Borrower", "bob@campus.edu", "12200002", "BH2", "Math")
+    borrower2 = _register(client, "Cara Student", "cara@campus.edu", "12200003", "GH2", "Chemistry")
 
     assert owner["user"]["hostel"] == "GH1"
-    assert owner["user"]["registration_number"] == "1220000001"
+    assert owner["user"]["registration_number"] == "12200001"
     assert owner["user"]["photo_url"]
 
     # Duplicate email fails
@@ -99,20 +99,20 @@ def test_full_borrowing_lifecycle_and_constraints(client: TestClient):
             "password": "password123",
             "department": "Physics",
             "hostel": "GH1",
-            "registration_number": "1220000099",
+            "registration_number": "12200099",
         },
         files={"photo": ("avatar.jpg", b"fake-avatar-bytes", "image/jpeg")},
     )
     assert dup.status_code == 409
 
-    # Login works with hostel, 10-char registration number, and photo
+    # Login works with hostel, 8-char registration number, and photo
     login_res = client.post(
         "/api/auth/login",
         data={
             "email": "bob@campus.edu",
             "password": "password123",
             "hostel": "BH3",
-            "registration_number": "1220000002",
+            "registration_number": "12200002",
         },
         files={"photo": ("bob.jpg", b"fake-avatar-bytes", "image/jpeg")},
     )
@@ -127,7 +127,7 @@ def test_full_borrowing_lifecycle_and_constraints(client: TestClient):
             "email": "bob@campus.edu",
             "password": "password123",
             "hostel": "BH3",
-            "registration_number": "9999999999",
+            "registration_number": "99999999",
         },
     )
     assert bad_login.status_code == 401
@@ -260,7 +260,7 @@ def test_fallback_db_upload_serves_image_bytes(monkeypatch):
     monkeypatch.setattr(cloudinary_service, "_has_cloudinary_credentials", lambda: False)
 
     with TestClient(app) as test_client:
-        reg = _register(test_client, "Upload User", "upload@campus.edu", "1220000055")
+        reg = _register(test_client, "Upload User", "upload@campus.edu", "12200055")
         photo_url = reg["user"]["photo_url"]
         assert photo_url.startswith("/api/uploads/")
 
