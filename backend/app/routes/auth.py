@@ -5,13 +5,27 @@ from pydantic import EmailStr, TypeAdapter, ValidationError
 from pymongo.database import Database
 from pymongo.errors import DuplicateKeyError
 
+import jwt
 from app.config import get_settings
 from app.database import get_db
 from app.dependencies import get_current_user
-from app.models.user import ALLOWED_HOSTELS, AuthResponse, UserPublic
+from app.models.user import (
+    ALLOWED_HOSTELS,
+    AuthResponse,
+    ForgotPasswordVerifyRequest,
+    ForgotPasswordVerifyResponse,
+    ResetPasswordRequest,
+    UserPublic,
+)
 from app.services.cloudinary_service import delete_item_image, upload_profile_image
-from app.utils.security import create_access_token, hash_password, verify_password
-from app.utils.serializers import serialize_user
+from app.utils.security import (
+    create_access_token,
+    create_password_reset_token,
+    hash_password,
+    verify_password,
+    verify_password_reset_token,
+)
+from app.utils.serializers import parse_object_id, serialize_user
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 _email_adapter = TypeAdapter(EmailStr)
@@ -198,3 +212,65 @@ async def login(
 def get_me(current_user: dict = Depends(get_current_user)):
     """Return the currently authenticated student's profile."""
     return UserPublic(**serialize_user(current_user))
+
+
+@router.post("/forgot-password", response_model=ForgotPasswordVerifyResponse)
+def forgot_password_verify(
+    payload: ForgotPasswordVerifyRequest,
+    db: Database = Depends(get_db),
+):
+    """Verify student identity (email, hostel, 8-digit registration number) and issue a reset token."""
+    clean_email = _validate_email(str(payload.email))
+    clean_hostel, clean_reg = _validate_hostel_and_reg(
+        payload.hostel, payload.registration_number
+    )
+
+    user_doc = db.users.find_one({"email": clean_email})
+    if (
+        not user_doc
+        or user_doc.get("hostel") != clean_hostel
+        or user_doc.get("registration_number") != clean_reg
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No student account matched that email, hostel, and registration number.",
+        )
+
+    reset_token = create_password_reset_token(str(user_doc["_id"]))
+    return ForgotPasswordVerifyResponse(
+        reset_token=reset_token,
+        message="Identity verified. You can now set a new password.",
+    )
+
+
+@router.post("/reset-password")
+def reset_password(
+    payload: ResetPasswordRequest,
+    db: Database = Depends(get_db),
+):
+    """Reset a student's password using a valid short-lived reset token."""
+    try:
+        user_id = verify_password_reset_token(payload.reset_token)
+    except jwt.ExpiredSignatureError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Reset session expired. Please verify your details again.",
+        ) from exc
+    except jwt.InvalidTokenError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid password reset token.",
+        ) from exc
+
+    obj_id = parse_object_id(user_id, "user ID")
+    result = db.users.update_one(
+        {"_id": obj_id},
+        {"$set": {"password_hash": hash_password(payload.new_password)}},
+    )
+    if result.matched_count == 0:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Student account not found.",
+        )
+
+    return {"message": "Password reset successful. You can now log in with your new password."}

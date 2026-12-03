@@ -2,15 +2,18 @@ import { AlertCircle, CheckCircle2, Info } from 'lucide-react';
 
 const VARIANTS = {
   error: {
-    container: 'border-rose-200 bg-rose-50 text-rose-800',
+    container:
+      'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/50 dark:text-rose-200',
     icon: AlertCircle,
   },
   success: {
-    container: 'border-emerald-200 bg-emerald-50 text-emerald-800',
+    container:
+      'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/50 dark:text-emerald-200',
     icon: CheckCircle2,
   },
   info: {
-    container: 'border-indigo-200 bg-indigo-50 text-indigo-800',
+    container:
+      'border-indigo-200 bg-indigo-50 text-indigo-800 dark:border-indigo-900/60 dark:bg-indigo-950/50 dark:text-indigo-200',
     icon: Info,
   },
 };

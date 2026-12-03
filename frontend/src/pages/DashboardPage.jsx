@@ -114,8 +114,10 @@ export default function DashboardPage() {
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
       <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 sm:text-3xl">Dashboard</h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-white sm:text-3xl">
+            Dashboard
+          </h1>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
             Manage your listed items, incoming borrowing requests, and return confirmations.
           </p>
         </div>
@@ -130,21 +132,33 @@ export default function DashboardPage() {
 
       {/* Summary Stats */}
       <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <p className="text-xs font-medium text-slate-500">Listed Items</p>
-          <p className="mt-1 text-2xl font-bold text-slate-900">{data.listed_items.length}</p>
+        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Listed Items</p>
+          <p className="mt-1 text-2xl font-bold text-slate-900 dark:text-white">
+            {data.listed_items.length}
+          </p>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <p className="text-xs font-medium text-slate-500">Pending Approvals</p>
-          <p className="mt-1 text-2xl font-bold text-amber-600">{pendingReceivedCount}</p>
+        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+            Pending Approvals
+          </p>
+          <p className="mt-1 text-2xl font-bold text-amber-600 dark:text-amber-400">
+            {pendingReceivedCount}
+          </p>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <p className="text-xs font-medium text-slate-500">Currently Borrowed</p>
-          <p className="mt-1 text-2xl font-bold text-indigo-600">{data.current_borrowed.length}</p>
+        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+            Currently Borrowed
+          </p>
+          <p className="mt-1 text-2xl font-bold text-indigo-600 dark:text-indigo-400">
+            {data.current_borrowed.length}
+          </p>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <p className="text-xs font-medium text-slate-500">Past Requests</p>
-          <p className="mt-1 text-2xl font-bold text-emerald-600">{data.borrowing_history.length}</p>
+        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Past Requests</p>
+          <p className="mt-1 text-2xl font-bold text-emerald-600 dark:text-emerald-400">
+            {data.borrowing_history.length}
+          </p>
         </div>
       </div>
 
@@ -154,7 +168,7 @@ export default function DashboardPage() {
       </div>
 
       {/* Tabs */}
-      <div className="mb-6 flex gap-2 overflow-x-auto border-b border-slate-200 pb-2">
+      <div className="mb-6 flex gap-2 overflow-x-auto border-b border-slate-200 pb-2 dark:border-slate-800">
         {TABS.map((tab) => {
           const Icon = tab.icon;
           const active = activeTab === tab.id;
@@ -166,14 +180,16 @@ export default function DashboardPage() {
               className={`inline-flex shrink-0 items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition ${
                 active
                   ? 'bg-indigo-600 text-white'
-                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white'
               }`}
             >
               <Icon className="h-4 w-4" />
               <span>{tab.label}</span>
               <span
                 className={`rounded-full px-2 py-0.5 text-xs ${
-                  active ? 'bg-indigo-500 text-white' : 'bg-slate-200 text-slate-700'
+                  active
+                    ? 'bg-indigo-500 text-white'
+                    : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
                 }`}
               >
                 {counts[tab.id]}
@@ -206,31 +222,31 @@ export default function DashboardPage() {
               {data.listed_items.map((item) => (
                 <div
                   key={item.id}
-                  className="flex flex-col justify-between gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center"
+                  className="flex flex-col justify-between gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:flex-row sm:items-center"
                 >
                   <div className="flex items-center gap-4">
                     <Link to={`/items/${item.id}`} className="shrink-0">
                       <img
                         src={resolveMediaUrl(item.image_url)}
                         alt={item.name}
-                        className="h-16 w-20 rounded-lg border border-slate-200 object-cover"
+                        className="h-16 w-20 rounded-lg border border-slate-200 object-cover dark:border-slate-700"
                       />
                     </Link>
                     <div className="min-w-0">
                       <Link
                         to={`/items/${item.id}`}
-                        className="block truncate font-semibold text-slate-900 hover:text-indigo-600"
+                        className="block truncate font-semibold text-slate-900 hover:text-indigo-600 dark:text-white dark:hover:text-indigo-400"
                       >
                         {item.name}
                       </Link>
-                      <p className="text-xs text-slate-500">
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
                         {item.category} · {item.condition}
                       </p>
                       <span
                         className={`mt-1.5 inline-block rounded-full px-2 py-0.5 text-xs font-medium ${
                           item.is_available
-                            ? 'bg-emerald-50 text-emerald-700'
-                            : 'bg-slate-100 text-slate-600'
+                            ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                            : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
                         }`}
                       >
                         {item.is_available ? 'Available' : 'Unavailable'}
@@ -243,13 +259,13 @@ export default function DashboardPage() {
                       type="button"
                       disabled={busyId === item.id}
                       onClick={() => handleToggleAvailability(item)}
-                      className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                      className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
                     >
                       {item.is_available ? 'Mark Unavailable' : 'Mark Available'}
                     </button>
                     <Link
                       to={`/edit-item/${item.id}`}
-                      className="rounded-lg border border-slate-300 p-1.5 text-slate-600 hover:bg-slate-50"
+                      className="rounded-lg border border-slate-300 p-1.5 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
                       title="Edit item"
                     >
                       <Edit3 className="h-4 w-4" />
@@ -258,7 +274,7 @@ export default function DashboardPage() {
                       type="button"
                       disabled={busyId === item.id}
                       onClick={() => handleDeleteItem(item)}
-                      className="rounded-lg border border-rose-200 p-1.5 text-rose-600 hover:bg-rose-50 disabled:opacity-50"
+                      className="rounded-lg border border-rose-200 p-1.5 text-rose-600 hover:bg-rose-50 disabled:opacity-50 dark:border-rose-900 dark:text-rose-400 dark:hover:bg-rose-950/50"
                       title="Delete item"
                     >
                       <Trash2 className="h-4 w-4" />

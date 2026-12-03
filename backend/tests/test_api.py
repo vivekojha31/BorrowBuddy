@@ -270,3 +270,80 @@ def test_fallback_db_upload_serves_image_bytes(monkeypatch):
         assert img_res.headers["content-type"].startswith("image/jpeg")
 
     set_database(None)
+
+
+def test_login_without_reuploading_photo_and_forgot_password(client: TestClient):
+    user = _register(client, "Reset User", "reset@campus.edu", "12505012", "BH4", "CSE")
+
+    # Login again WITHOUT sending photo should succeed using existing photo
+    login_no_photo = client.post(
+        "/api/auth/login",
+        data={
+            "email": "reset@campus.edu",
+            "password": "password123",
+            "hostel": "BH4",
+            "registration_number": "12505012",
+        },
+    )
+    assert login_no_photo.status_code == 200, login_no_photo.text
+    assert login_no_photo.json()["user"]["photo_url"] == user["user"]["photo_url"]
+
+    # Wrong registration number / hostel on forgot-password fails
+    bad_verify = client.post(
+        "/api/auth/forgot-password",
+        json={
+            "email": "reset@campus.edu",
+            "hostel": "BH1",
+            "registration_number": "12505012",
+        },
+    )
+    assert bad_verify.status_code == 400
+
+    # Correct details return a reset_token
+    verify_res = client.post(
+        "/api/auth/forgot-password",
+        json={
+            "email": "reset@campus.edu",
+            "hostel": "BH4",
+            "registration_number": "12505012",
+        },
+    )
+    assert verify_res.status_code == 200, verify_res.text
+    reset_token = verify_res.json()["reset_token"]
+
+    # Normal access token cannot be used as reset token
+    wrong_tok = client.post(
+        "/api/auth/reset-password",
+        json={"reset_token": user["access_token"], "new_password": "newpassword123"},
+    )
+    assert wrong_tok.status_code == 400
+
+    # Valid reset_token updates password
+    reset_res = client.post(
+        "/api/auth/reset-password",
+        json={"reset_token": reset_token, "new_password": "newpassword123"},
+    )
+    assert reset_res.status_code == 200, reset_res.text
+
+    # Old password fails; new password succeeds
+    old_login = client.post(
+        "/api/auth/login",
+        data={
+            "email": "reset@campus.edu",
+            "password": "password123",
+            "hostel": "BH4",
+            "registration_number": "12505012",
+        },
+    )
+    assert old_login.status_code == 401
+
+    new_login = client.post(
+        "/api/auth/login",
+        data={
+            "email": "reset@campus.edu",
+            "password": "newpassword123",
+            "hostel": "BH4",
+            "registration_number": "12505012",
+        },
+    )
+    assert new_login.status_code == 200

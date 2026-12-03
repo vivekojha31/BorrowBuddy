@@ -56,23 +56,23 @@ export default function ProfilePage() {
   return (
     <div className="mx-auto max-w-5xl space-y-8 px-4 py-8 sm:px-6">
       {/* Profile Header */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-8">
         <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
           <div className="flex items-center gap-4">
             {user.photo_url ? (
               <img
                 src={resolveMediaUrl(user.photo_url)}
                 alt={user.name}
-                className="h-16 w-16 shrink-0 rounded-full border border-slate-200 object-cover"
+                className="h-16 w-16 shrink-0 rounded-full border border-slate-200 object-cover dark:border-slate-700"
               />
             ) : (
-              <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-indigo-700">
+              <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
                 <User className="h-8 w-8" />
               </div>
             )}
             <div>
-              <h1 className="text-2xl font-bold text-slate-900">{user.name}</h1>
-              <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-600">
+              <h1 className="text-2xl font-bold text-slate-900 dark:text-white">{user.name}</h1>
+              <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-600 dark:text-slate-400">
                 <span className="inline-flex items-center gap-1.5">
                   <GraduationCap className="h-4 w-4 text-slate-400" />
                   {user.department}
@@ -101,13 +101,13 @@ export default function ProfilePage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
+          <div className="flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 dark:border-amber-800 dark:bg-amber-950/50">
             <Star className="h-6 w-6 fill-amber-400 text-amber-400" />
             <div>
-              <p className="text-xl font-bold text-slate-900">
+              <p className="text-xl font-bold text-slate-900 dark:text-white">
                 {user.rating_count > 0 ? user.rating_avg.toFixed(1) : 'New'}
               </p>
-              <p className="text-xs text-slate-600">
+              <p className="text-xs text-slate-600 dark:text-slate-300">
                 {user.rating_count} {user.rating_count === 1 ? 'review' : 'reviews'}
               </p>
             </div>
@@ -117,7 +117,7 @@ export default function ProfilePage() {
 
       {/* Ratings & Reviews */}
       <section>
-        <h2 className="mb-4 text-lg font-bold text-slate-900">
+        <h2 className="mb-4 text-lg font-bold text-slate-900 dark:text-white">
           Ratings & Reviews ({reviews.length})
         </h2>
         {reviews.length === 0 ? (
@@ -131,7 +131,7 @@ export default function ProfilePage() {
             {reviews.map((rev) => (
               <div
                 key={rev.id}
-                className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+                className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900"
               >
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-1">
@@ -139,7 +139,9 @@ export default function ProfilePage() {
                       <Star
                         key={i}
                         className={`h-4 w-4 ${
-                          i < rev.rating ? 'fill-amber-400 text-amber-400' : 'text-slate-200'
+                          i < rev.rating
+                            ? 'fill-amber-400 text-amber-400'
+                            : 'text-slate-200 dark:text-slate-700'
                         }`}
                       />
                     ))}
@@ -149,11 +151,13 @@ export default function ProfilePage() {
                   </span>
                 </div>
                 {rev.comment && (
-                  <p className="mt-2.5 text-sm text-slate-700">{rev.comment}</p>
+                  <p className="mt-2.5 text-sm text-slate-700 dark:text-slate-300">
+                    {rev.comment}
+                  </p>
                 )}
-                <p className="mt-3 text-xs text-slate-500">
+                <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
                   By{' '}
-                  <span className="font-medium text-slate-700">
+                  <span className="font-medium text-slate-700 dark:text-slate-200">
                     {rev.reviewer?.name || 'Student'}
                   </span>
                   {rev.item_name ? ` · ${rev.item_name}` : ''}
@@ -166,7 +170,7 @@ export default function ProfilePage() {
 
       {/* Transaction History */}
       <section>
-        <h2 className="mb-4 text-lg font-bold text-slate-900">
+        <h2 className="mb-4 text-lg font-bold text-slate-900 dark:text-white">
           Completed Transaction History ({transactions.length})
         </h2>
         {transactions.length === 0 ? (
@@ -176,8 +180,8 @@ export default function ProfilePage() {
             description="Returned lending and borrowing transactions will appear here."
           />
         ) : (
-          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-            <div className="divide-y divide-slate-100">
+          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            <div className="divide-y divide-slate-100 dark:divide-slate-800">
               {transactions.map((tx) => {
                 const wasOwner = tx.owner_id === user.id;
                 const partner = wasOwner ? tx.borrower : tx.owner;
@@ -190,28 +194,28 @@ export default function ProfilePage() {
                       <div className="flex flex-wrap items-center gap-2">
                         <Link
                           to={`/items/${tx.item_id}`}
-                          className="font-semibold text-slate-900 hover:text-indigo-600"
+                          className="font-semibold text-slate-900 hover:text-indigo-600 dark:text-white dark:hover:text-indigo-400"
                         >
                           {tx.item?.name || 'Item'}
                         </Link>
                         <span
                           className={`rounded-md px-2 py-0.5 text-xs font-medium ${
                             wasOwner
-                              ? 'bg-indigo-50 text-indigo-700'
-                              : 'bg-slate-100 text-slate-700'
+                              ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300'
+                              : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
                           }`}
                         >
                           {wasOwner ? 'Lent' : 'Borrowed'}
                         </span>
                         <StatusBadge status={tx.status} />
                       </div>
-                      <p className="mt-1 text-xs text-slate-500">
+                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                         {formatDate(tx.start_date)} – {formatDate(tx.end_date)} ·{' '}
                         {wasOwner ? 'Borrowed by' : 'Owner'}:{' '}
                         {partner ? (
                           <Link
                             to={`/profile/${partner.id}`}
-                            className="font-medium text-indigo-600 hover:underline"
+                            className="font-medium text-indigo-600 hover:underline dark:text-indigo-400"
                           >
                             {partner.name}
                           </Link>
@@ -221,7 +225,7 @@ export default function ProfilePage() {
                       </p>
                     </div>
                     {tx.returned_at && (
-                      <span className="text-xs text-slate-500">
+                      <span className="text-xs text-slate-500 dark:text-slate-400">
                         Returned {formatDateTime(tx.returned_at)}
                       </span>
                     )}

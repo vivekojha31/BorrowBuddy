@@ -18,6 +18,7 @@ export default function LoginPage() {
     hostel: HOSTEL_OPTIONS[0],
     registration_number: '',
   });
+  const [needsPhoto, setNeedsPhoto] = useState(false);
   const [photoFile, setPhotoFile] = useState(null);
   const [photoPreview, setPhotoPreview] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -56,8 +57,8 @@ export default function LoginPage() {
       setError('Registration number must be exactly 8 numeric digits.');
       return;
     }
-    if (!photoFile) {
-      setError('Please upload your student photograph.');
+    if (needsPhoto && !photoFile) {
+      setError('Please upload your student photograph to complete sign in.');
       return;
     }
 
@@ -66,26 +67,35 @@ export default function LoginPage() {
     payload.append('password', form.password);
     payload.append('hostel', form.hostel);
     payload.append('registration_number', cleanReg);
-    payload.append('photo', photoFile);
+    if (photoFile) {
+      payload.append('photo', photoFile);
+    }
 
     setSubmitting(true);
     try {
       await login(payload);
       navigate(from, { replace: true });
     } catch (err) {
-      setError(getErrorMessage(err, 'Unable to log in. Please check your details.'));
+      const msg = getErrorMessage(err, 'Unable to log in. Please check your details.');
+      if (msg.toLowerCase().includes('photograph')) {
+        setNeedsPhoto(true);
+      }
+      setError(msg);
     } finally {
       setSubmitting(false);
     }
   };
 
+  const inputClass =
+    'mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder-slate-400';
+
   return (
     <div className="mx-auto flex min-h-[calc(100vh-8rem)] max-w-md flex-col justify-center px-4 py-10">
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-8">
         <div className="mb-6">
-          <h1 className="text-2xl font-bold text-slate-900">Welcome back</h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Log in with your email, hostel, registration number, and photograph.
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Welcome back</h1>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+            Sign in with your email, hostel, registration number, and password.
           </p>
         </div>
 
@@ -93,7 +103,10 @@ export default function LoginPage() {
 
         <form onSubmit={handleSubmit} className="mt-5 space-y-4">
           <div>
-            <label htmlFor="login-email" className="block text-sm font-medium text-slate-700">
+            <label
+              htmlFor="login-email"
+              className="block text-sm font-medium text-slate-700 dark:text-slate-300"
+            >
               Email
             </label>
             <input
@@ -103,13 +116,16 @@ export default function LoginPage() {
               value={form.email}
               onChange={(e) => setForm({ ...form, email: e.target.value })}
               placeholder="alex.chen@university.edu"
-              className="mt-1.5 w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+              className={inputClass}
             />
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label htmlFor="login-hostel" className="block text-sm font-medium text-slate-700">
+              <label
+                htmlFor="login-hostel"
+                className="block text-sm font-medium text-slate-700 dark:text-slate-300"
+              >
                 Hostel
               </label>
               <select
@@ -117,7 +133,7 @@ export default function LoginPage() {
                 required
                 value={form.hostel}
                 onChange={(e) => setForm({ ...form, hostel: e.target.value })}
-                className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                className={inputClass}
               >
                 {HOSTEL_OPTIONS.map((hostel) => (
                   <option key={hostel} value={hostel}>
@@ -129,7 +145,10 @@ export default function LoginPage() {
 
             <div>
               <div className="flex items-center justify-between">
-                <label htmlFor="login-regno" className="block text-sm font-medium text-slate-700">
+                <label
+                  htmlFor="login-regno"
+                  className="block text-sm font-medium text-slate-700 dark:text-slate-300"
+                >
                   Reg. Number
                 </label>
                 <span className="text-xs text-slate-400">
@@ -152,46 +171,61 @@ export default function LoginPage() {
                   })
                 }
                 placeholder="8 digits"
-                className="mt-1.5 w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm tracking-wider text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                className={`${inputClass} tracking-wider`}
               />
             </div>
           </div>
 
-          <div>
-            <label className="block text-sm font-medium text-slate-700">
-              Student Photograph *
-            </label>
-            <label className="mt-1.5 flex cursor-pointer items-center gap-4 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-3 transition hover:border-indigo-400 hover:bg-indigo-50/40">
-              {photoPreview ? (
-                <img
-                  src={photoPreview}
-                  alt="Student preview"
-                  className="h-12 w-12 shrink-0 rounded-full border border-slate-200 object-cover"
-                />
-              ) : (
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-indigo-600">
-                  <Camera className="h-5 w-5" />
+          {needsPhoto && (
+            <div>
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">
+                Student Photograph *
+              </label>
+              <label className="mt-1.5 flex cursor-pointer items-center gap-4 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-3 transition hover:border-indigo-400 hover:bg-indigo-50/40 dark:border-slate-700 dark:bg-slate-800/70 dark:hover:border-indigo-500">
+                {photoPreview ? (
+                  <img
+                    src={photoPreview}
+                    alt="Student preview"
+                    className="h-12 w-12 shrink-0 rounded-full border border-slate-200 object-cover dark:border-slate-700"
+                  />
+                ) : (
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-400">
+                    <Camera className="h-5 w-5" />
+                  </div>
+                )}
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium text-slate-700 dark:text-slate-200">
+                    {photoFile ? photoFile.name : 'Upload your photograph'}
+                  </p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    JPG, PNG, or WebP up to 5 MB
+                  </p>
                 </div>
-              )}
-              <div className="min-w-0">
-                <p className="truncate text-sm font-medium text-slate-700">
-                  {photoFile ? photoFile.name : 'Upload your photograph'}
-                </p>
-                <p className="text-xs text-slate-500">JPG, PNG, or WebP up to 5 MB</p>
-              </div>
-              <input
-                type="file"
-                accept="image/jpeg,image/png,image/webp,image/gif"
-                onChange={handlePhotoChange}
-                className="sr-only"
-              />
-            </label>
-          </div>
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/gif"
+                  onChange={handlePhotoChange}
+                  className="sr-only"
+                />
+              </label>
+            </div>
+          )}
 
           <div>
-            <label htmlFor="login-password" className="block text-sm font-medium text-slate-700">
-              Password
-            </label>
+            <div className="flex items-center justify-between">
+              <label
+                htmlFor="login-password"
+                className="block text-sm font-medium text-slate-700 dark:text-slate-300"
+              >
+                Password
+              </label>
+              <Link
+                to="/forgot-password"
+                className="text-xs font-medium text-indigo-600 hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-300"
+              >
+                Forgot password?
+              </Link>
+            </div>
             <input
               id="login-password"
               type="password"
@@ -199,7 +233,7 @@ export default function LoginPage() {
               value={form.password}
               onChange={(e) => setForm({ ...form, password: e.target.value })}
               placeholder="Enter your password"
-              className="mt-1.5 w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+              className={inputClass}
             />
           </div>
 
@@ -213,9 +247,12 @@ export default function LoginPage() {
           </button>
         </form>
 
-        <p className="mt-6 text-center text-sm text-slate-600">
+        <p className="mt-6 text-center text-sm text-slate-600 dark:text-slate-400">
           New to BorrowBuddy?{' '}
-          <Link to="/register" className="font-semibold text-indigo-600 hover:text-indigo-700">
+          <Link
+            to="/register"
+            className="font-semibold text-indigo-600 hover:text-indigo-700 dark:text-indigo-400"
+          >
             Create an account
           </Link>
         </p>

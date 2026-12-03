@@ -1,4 +1,4 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, EmailStr, Field
 
 ALLOWED_HOSTELS = [
     "BH1",
@@ -36,3 +36,19 @@ class AuthResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
     user: UserPublic
+
+
+class ForgotPasswordVerifyRequest(BaseModel):
+    email: EmailStr
+    hostel: str = Field(..., min_length=2, max_length=30)
+    registration_number: str = Field(..., min_length=8, max_length=8)
+
+
+class ForgotPasswordVerifyResponse(BaseModel):
+    reset_token: str
+    message: str
+
+
+class ResetPasswordRequest(BaseModel):
+    reset_token: str = Field(..., min_length=1)
+    new_password: str = Field(..., min_length=6, max_length=128)

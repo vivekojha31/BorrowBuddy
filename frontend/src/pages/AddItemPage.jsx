@@ -108,13 +108,16 @@ export default function AddItemPage() {
     return <Spinner fullScreen label="Loading item..." />;
   }
 
+  const inputClass =
+    'mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder-slate-400';
+
   return (
     <div className="mx-auto max-w-2xl px-4 py-8 sm:px-6">
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-        <h1 className="text-2xl font-bold text-slate-900">
+      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-8">
+        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">
           {isEditing ? 'Edit Item Listing' : 'List an Item to Lend'}
         </h1>
-        <p className="mt-1 text-sm text-slate-500">
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
           Share unused gear with fellow students on campus.
         </p>
 
@@ -124,10 +127,10 @@ export default function AddItemPage() {
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-5">
           <div>
-            <label className="block text-sm font-medium text-slate-700">
+            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">
               Item Image {isEditing ? '(optional to replace)' : '*'}
             </label>
-            <label className="mt-1.5 flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 p-4 text-center transition hover:border-indigo-400 hover:bg-indigo-50/40">
+            <label className="mt-1.5 flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 p-4 text-center transition hover:border-indigo-400 hover:bg-indigo-50/40 dark:border-slate-700 dark:bg-slate-800/70 dark:hover:border-indigo-500">
               {previewUrl ? (
                 <img
                   src={previewUrl}
@@ -137,10 +140,12 @@ export default function AddItemPage() {
               ) : (
                 <div className="py-6">
                   <ImagePlus className="mx-auto h-8 w-8 text-slate-400" />
-                  <p className="mt-2 text-sm font-medium text-slate-700">
+                  <p className="mt-2 text-sm font-medium text-slate-700 dark:text-slate-200">
                     Click to upload an item photo
                   </p>
-                  <p className="mt-1 text-xs text-slate-500">PNG, JPG, WebP up to 5 MB</p>
+                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                    PNG, JPG, WebP up to 5 MB
+                  </p>
                 </div>
               )}
               <input
@@ -153,7 +158,10 @@ export default function AddItemPage() {
           </div>
 
           <div>
-            <label htmlFor="item-name" className="block text-sm font-medium text-slate-700">
+            <label
+              htmlFor="item-name"
+              className="block text-sm font-medium text-slate-700 dark:text-slate-300"
+            >
               Item Name *
             </label>
             <input
@@ -165,12 +173,15 @@ export default function AddItemPage() {
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
               placeholder="e.g., Casio fx-991EX Scientific Calculator"
-              className="mt-1.5 w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+              className={inputClass}
             />
           </div>
 
           <div>
-            <label htmlFor="item-desc" className="block text-sm font-medium text-slate-700">
+            <label
+              htmlFor="item-desc"
+              className="block text-sm font-medium text-slate-700 dark:text-slate-300"
+            >
               Description *
             </label>
             <textarea
@@ -182,20 +193,23 @@ export default function AddItemPage() {
               value={form.description}
               onChange={(e) => setForm({ ...form, description: e.target.value })}
               placeholder="Describe the item, included accessories, and pickup details on campus..."
-              className="mt-1.5 w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+              className={inputClass}
             />
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label htmlFor="item-cat" className="block text-sm font-medium text-slate-700">
+              <label
+                htmlFor="item-cat"
+                className="block text-sm font-medium text-slate-700 dark:text-slate-300"
+              >
                 Category *
               </label>
               <select
                 id="item-cat"
                 value={form.category}
                 onChange={(e) => setForm({ ...form, category: e.target.value })}
-                className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                className={inputClass}
               >
                 {ITEM_CATEGORIES.map((cat) => (
                   <option key={cat} value={cat}>
@@ -206,14 +220,17 @@ export default function AddItemPage() {
             </div>
 
             <div>
-              <label htmlFor="item-cond" className="block text-sm font-medium text-slate-700">
+              <label
+                htmlFor="item-cond"
+                className="block text-sm font-medium text-slate-700 dark:text-slate-300"
+              >
                 Condition *
               </label>
               <select
                 id="item-cond"
                 value={form.condition}
                 onChange={(e) => setForm({ ...form, condition: e.target.value })}
-                className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                className={inputClass}
               >
                 {ITEM_CONDITIONS.map((cond) => (
                   <option key={cond} value={cond}>
@@ -224,7 +241,7 @@ export default function AddItemPage() {
             </div>
           </div>
 
-          <label className="flex items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
+          <label className="flex items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 dark:border-slate-700 dark:bg-slate-800/70">
             <input
               type="checkbox"
               checked={form.is_available}
@@ -232,10 +249,10 @@ export default function AddItemPage() {
               className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
             />
             <div>
-              <span className="block text-sm font-medium text-slate-800">
+              <span className="block text-sm font-medium text-slate-800 dark:text-slate-200">
                 Available for borrowing
               </span>
-              <span className="block text-xs text-slate-500">
+              <span className="block text-xs text-slate-500 dark:text-slate-400">
                 Students can see this item in Explore and send borrowing requests.
               </span>
             </div>
@@ -245,7 +262,7 @@ export default function AddItemPage() {
             <button
               type="button"
               onClick={() => navigate(-1)}
-              className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
             >
               Cancel
             </button>
