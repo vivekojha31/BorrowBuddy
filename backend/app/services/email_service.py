@@ -1,26 +1,106 @@
 from email.message import EmailMessage
 import smtplib
+import httpx
 
 from app.config import get_settings
 
 
 def is_smtp_configured() -> bool:
-    """Return True when SMTP settings are configured for sending emails."""
+    """Return True when an email delivery provider (Brevo, Resend, or SMTP) is configured."""
     settings = get_settings()
-    return bool(settings.SMTP_HOST and settings.SMTP_USER and settings.SMTP_PASSWORD)
+    has_brevo = bool(settings.BREVO_API_KEY.strip() and (settings.EMAIL_FROM.strip() or settings.SMTP_FROM.strip() or settings.SMTP_USER.strip()))
+    has_resend = bool(settings.RESEND_API_KEY.strip())
+    has_smtp = bool(settings.SMTP_HOST.strip() and settings.SMTP_USER.strip() and settings.SMTP_PASSWORD.strip())
+    return has_brevo or has_resend or has_smtp
 
 
-def _send_email_message(msg: EmailMessage) -> None:
+def _sender_email() -> str:
     settings = get_settings()
+    return (
+        settings.EMAIL_FROM.strip()
+        or settings.SMTP_FROM.strip()
+        or settings.SMTP_USER.strip()
+    )
+
+
+def _send_via_brevo(to_email: str, student_name: str, subject: str, text_body: str, html_body: str) -> None:
+    settings = get_settings()
+    sender_email = _sender_email()
+    if not sender_email:
+        raise RuntimeError("EMAIL_FROM (or SMTP_USER) must be set when using BREVO_API_KEY.")
+
+    resp = httpx.post(
+        "https://api.brevo.com/v3/smtp/email",
+        headers={
+            "api-key": settings.BREVO_API_KEY.strip(),
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+        },
+        json={
+            "sender": {"name": "BorrowBuddy", "email": sender_email},
+            "to": [{"email": to_email, "name": student_name}],
+            "subject": subject,
+            "textContent": text_body,
+            "htmlContent": html_body,
+        },
+        timeout=15.0,
+    )
+    resp.raise_for_status()
+
+
+def _send_via_resend(to_email: str, subject: str, text_body: str, html_body: str) -> None:
+    settings = get_settings()
+    sender_email = _sender_email() or "onboarding@resend.dev"
+    from_header = sender_email if "<" in sender_email else f"BorrowBuddy <{sender_email}>"
+
+    resp = httpx.post(
+        "https://api.resend.com/emails",
+        headers={
+            "Authorization": f"Bearer {settings.RESEND_API_KEY.strip()}",
+            "Content-Type": "application/json",
+        },
+        json={
+            "from": from_header,
+            "to": [to_email],
+            "subject": subject,
+            "text": text_body,
+            "html": html_body,
+        },
+        timeout=15.0,
+    )
+    resp.raise_for_status()
+
+
+def _send_via_smtp(to_email: str, subject: str, text_body: str, html_body: str) -> None:
+    settings = get_settings()
+    sender = _sender_email()
+
+    msg = EmailMessage()
+    msg["Subject"] = subject
+    msg["From"] = f"BorrowBuddy <{sender}>"
+    msg["To"] = to_email
+    msg.set_content(text_body)
+    msg.add_alternative(html_body, subtype="html")
+
     if settings.SMTP_PORT == 465:
-        with smtplib.SMTP_SSL(settings.SMTP_HOST, settings.SMTP_PORT, timeout=15) as server:
+        with smtplib.SMTP_SSL(settings.SMTP_HOST, settings.SMTP_PORT, timeout=8) as server:
             server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
             server.send_message(msg)
     else:
-        with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=15) as server:
+        with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=8) as server:
             server.starttls()
             server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
             server.send_message(msg)
+
+
+def _dispatch_email(to_email: str, student_name: str, subject: str, text_body: str, html_body: str) -> None:
+    settings = get_settings()
+    if settings.BREVO_API_KEY.strip():
+        _send_via_brevo(to_email, student_name, subject, text_body, html_body)
+    elif settings.RESEND_API_KEY.strip():
+        _send_via_resend(to_email, subject, text_body, html_body)
+    else:
+        _send_via_smtp(to_email, subject, text_body, html_body)
 
 
 def send_otp_email(
@@ -29,23 +109,15 @@ def send_otp_email(
     otp_code: str,
     expire_minutes: int = 5,
 ) -> None:
-    """Send a 6-digit email verification OTP via SMTP."""
-    settings = get_settings()
-    sender = settings.SMTP_FROM.strip() or settings.SMTP_USER
-
-    msg = EmailMessage()
-    msg["Subject"] = "BorrowBuddy — Verify Your Email (OTP)"
-    msg["From"] = f"BorrowBuddy <{sender}>"
-    msg["To"] = to_email
-
-    msg.set_content(
+    """Send a 6-digit email verification OTP."""
+    subject = "BorrowBuddy — Verify Your Email (OTP)"
+    text_body = (
         f"Hi {student_name},\n\n"
         f"Your BorrowBuddy verification OTP is: {otp_code}\n\n"
         f"This code expires in {expire_minutes} minutes.\n"
         f"If you did not create a BorrowBuddy account, please ignore this email.\n"
     )
-    msg.add_alternative(
-        f"""
+    html_body = f"""
         <div style="font-family: Arial, sans-serif; max-width: 520px; margin: 0 auto; color: #1e293b;">
           <h2 style="color: #4f46e5;">Verify your BorrowBuddy email</h2>
           <p>Hi {student_name},</p>
@@ -62,32 +134,21 @@ def send_otp_email(
             If you did not register on BorrowBuddy, you can safely ignore this email.
           </p>
         </div>
-        """,
-        subtype="html",
-    )
-
-    _send_email_message(msg)
+    """
+    _dispatch_email(to_email, student_name, subject, text_body, html_body)
 
 
 def send_password_reset_email(to_email: str, student_name: str, reset_link: str) -> None:
-    """Send a password reset link email via SMTP."""
-    settings = get_settings()
-    sender = settings.SMTP_FROM.strip() or settings.SMTP_USER
-
-    msg = EmailMessage()
-    msg["Subject"] = "BorrowBuddy — Reset Your Password"
-    msg["From"] = f"BorrowBuddy <{sender}>"
-    msg["To"] = to_email
-
-    msg.set_content(
+    """Send a password reset link email."""
+    subject = "BorrowBuddy — Reset Your Password"
+    text_body = (
         f"Hi {student_name},\n\n"
         f"We received a request to reset your BorrowBuddy password.\n"
         f"Click the link below to set a new password (valid for 15 minutes):\n\n"
         f"{reset_link}\n\n"
         f"If you did not request this, you can safely ignore this email.\n"
     )
-    msg.add_alternative(
-        f"""
+    html_body = f"""
         <div style="font-family: Arial, sans-serif; max-width: 520px; margin: 0 auto; color: #1e293b;">
           <h2 style="color: #4f46e5;">Reset your BorrowBuddy password</h2>
           <p>Hi {student_name},</p>
@@ -107,8 +168,5 @@ def send_password_reset_email(to_email: str, student_name: str, reset_link: str)
             If you did not request a password reset, you can safely ignore this email.
           </p>
         </div>
-        """,
-        subtype="html",
-    )
-
-    _send_email_message(msg)
+    """
+    _dispatch_email(to_email, student_name, subject, text_body, html_body)

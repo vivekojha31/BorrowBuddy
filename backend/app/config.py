@@ -26,6 +26,9 @@ class Settings(BaseSettings):
     ALLOWED_EMAIL_DOMAINS: str = ""
 
     FRONTEND_URL: str = ""
+    BREVO_API_KEY: str = ""
+    RESEND_API_KEY: str = ""
+    EMAIL_FROM: str = ""
     SMTP_HOST: str = ""
     SMTP_PORT: int = 587
     SMTP_USER: str = ""

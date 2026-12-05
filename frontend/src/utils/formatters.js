@@ -29,8 +29,11 @@ export function getTodayInputDate() {
 }
 
 export function getErrorMessage(error, fallback = 'Something went wrong. Please try again.') {
+  if (error?.code === 'ECONNABORTED') {
+    return 'The server took too long to respond (Render free tier may be waking up or email timed out). Please try again.';
+  }
   if (!error?.response) {
-    return 'Cannot reach the BorrowBuddy backend API. Make sure the FastAPI server is running on http://localhost:8000.';
+    return `Cannot reach the BorrowBuddy backend API (${API_ORIGIN}). Please wait a moment and try again.`;
   }
   const detail = error.response.data?.detail;
   if (typeof detail === 'string') return detail;
