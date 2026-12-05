@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { Camera, LogIn } from 'lucide-react';
+import { Camera, Eye, EyeOff, LogIn } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import Alert from '../components/common/Alert';
 import { HOSTEL_OPTIONS } from '../utils/constants';
@@ -11,6 +11,7 @@ export default function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const from = location.state?.from?.pathname || '/';
+  const alertRef = useRef(null);
 
   const [form, setForm] = useState({
     email: '',
@@ -18,6 +19,7 @@ export default function LoginPage() {
     hostel: HOSTEL_OPTIONS[0],
     registration_number: '',
   });
+  const [showPassword, setShowPassword] = useState(false);
   const [needsPhoto, setNeedsPhoto] = useState(false);
   const [photoFile, setPhotoFile] = useState(null);
   const [photoPreview, setPhotoPreview] = useState('');
@@ -31,6 +33,12 @@ export default function LoginPage() {
       }
     };
   }, [photoPreview]);
+
+  useEffect(() => {
+    if (error && alertRef.current) {
+      alertRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }, [error]);
 
   if (isAuthenticated) {
     return <Navigate to={from} replace />;
@@ -95,11 +103,13 @@ export default function LoginPage() {
         <div className="mb-6">
           <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Welcome back</h1>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Sign in with your email, hostel, registration number, and password.
+            Sign in with your email, password, hostel, and 8-digit registration number.
           </p>
         </div>
 
-        <Alert type="error" message={error} onDismiss={() => setError('')} />
+        <div ref={alertRef}>
+          <Alert type="error" message={error} onDismiss={() => setError('')} />
+        </div>
 
         <form onSubmit={handleSubmit} className="mt-5 space-y-4">
           <div>
@@ -111,13 +121,53 @@ export default function LoginPage() {
             </label>
             <input
               id="login-email"
+              name="email"
               type="email"
+              autoComplete="email"
               required
               value={form.email}
               onChange={(e) => setForm({ ...form, email: e.target.value })}
               placeholder="alex.chen@university.edu"
               className={inputClass}
             />
+          </div>
+
+          <div>
+            <div className="flex items-center justify-between">
+              <label
+                htmlFor="login-password"
+                className="block text-sm font-medium text-slate-700 dark:text-slate-300"
+              >
+                Password
+              </label>
+              <Link
+                to="/forgot-password"
+                className="text-xs font-medium text-indigo-600 hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-300"
+              >
+                Forgot password?
+              </Link>
+            </div>
+            <div className="relative">
+              <input
+                id="login-password"
+                name="password"
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="current-password"
+                required
+                value={form.password}
+                onChange={(e) => setForm({ ...form, password: e.target.value })}
+                placeholder="Enter your password"
+                className={`${inputClass} pr-10`}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                className="absolute right-2.5 top-[calc(50%+3px)] -translate-y-1/2 rounded p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+              >
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -130,6 +180,7 @@ export default function LoginPage() {
               </label>
               <select
                 id="login-hostel"
+                name="hostel"
                 required
                 value={form.hostel}
                 onChange={(e) => setForm({ ...form, hostel: e.target.value })}
@@ -157,9 +208,11 @@ export default function LoginPage() {
               </div>
               <input
                 id="login-regno"
+                name="registration_number"
                 type="text"
                 inputMode="numeric"
                 pattern="\d{8}"
+                autoComplete="off"
                 required
                 minLength={8}
                 maxLength={8}
@@ -210,32 +263,6 @@ export default function LoginPage() {
               </label>
             </div>
           )}
-
-          <div>
-            <div className="flex items-center justify-between">
-              <label
-                htmlFor="login-password"
-                className="block text-sm font-medium text-slate-700 dark:text-slate-300"
-              >
-                Password
-              </label>
-              <Link
-                to="/forgot-password"
-                className="text-xs font-medium text-indigo-600 hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-300"
-              >
-                Forgot password?
-              </Link>
-            </div>
-            <input
-              id="login-password"
-              type="password"
-              required
-              value={form.password}
-              onChange={(e) => setForm({ ...form, password: e.target.value })}
-              placeholder="Enter your password"
-              className={inputClass}
-            />
-          </div>
 
           <button
             type="submit"

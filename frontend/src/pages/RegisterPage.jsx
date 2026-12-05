@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
-import { Camera, UserPlus } from 'lucide-react';
+import { Camera, Eye, EyeOff, UserPlus } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import Alert from '../components/common/Alert';
 import { HOSTEL_OPTIONS } from '../utils/constants';
@@ -9,6 +9,7 @@ import { getErrorMessage } from '../utils/formatters';
 export default function RegisterPage() {
   const { isAuthenticated, register } = useAuth();
   const navigate = useNavigate();
+  const alertRef = useRef(null);
 
   const [form, setForm] = useState({
     name: '',
@@ -19,6 +20,8 @@ export default function RegisterPage() {
     password: '',
     confirmPassword: '',
   });
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [photoFile, setPhotoFile] = useState(null);
   const [photoPreview, setPhotoPreview] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -31,6 +34,12 @@ export default function RegisterPage() {
       }
     };
   }, [photoPreview]);
+
+  useEffect(() => {
+    if (error && alertRef.current) {
+      alertRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }, [error]);
 
   if (isAuthenticated) {
     return <Navigate to="/" replace />;
@@ -105,7 +114,9 @@ export default function RegisterPage() {
           </p>
         </div>
 
-        <Alert type="error" message={error} onDismiss={() => setError('')} />
+        <div ref={alertRef}>
+          <Alert type="error" message={error} onDismiss={() => setError('')} />
+        </div>
 
         <form onSubmit={handleSubmit} className="mt-5 space-y-4">
           <div>
@@ -117,7 +128,9 @@ export default function RegisterPage() {
             </label>
             <input
               id="reg-name"
+              name="name"
               type="text"
+              autoComplete="name"
               required
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
@@ -135,7 +148,9 @@ export default function RegisterPage() {
             </label>
             <input
               id="reg-email"
+              name="email"
               type="email"
+              autoComplete="email"
               required
               value={form.email}
               onChange={(e) => setForm({ ...form, email: e.target.value })}
@@ -153,6 +168,7 @@ export default function RegisterPage() {
             </label>
             <input
               id="reg-dept"
+              name="department"
               type="text"
               required
               value={form.department}
@@ -172,6 +188,7 @@ export default function RegisterPage() {
               </label>
               <select
                 id="reg-hostel"
+                name="hostel"
                 required
                 value={form.hostel}
                 onChange={(e) => setForm({ ...form, hostel: e.target.value })}
@@ -199,9 +216,11 @@ export default function RegisterPage() {
               </div>
               <input
                 id="reg-regno"
+                name="registration_number"
                 type="text"
                 inputMode="numeric"
                 pattern="\d{8}"
+                autoComplete="off"
                 required
                 minLength={8}
                 maxLength={8}
@@ -258,16 +277,28 @@ export default function RegisterPage() {
             >
               Password
             </label>
-            <input
-              id="reg-pass"
-              type="password"
-              required
-              minLength={6}
-              value={form.password}
-              onChange={(e) => setForm({ ...form, password: e.target.value })}
-              placeholder="At least 6 characters"
-              className={inputClass}
-            />
+            <div className="relative">
+              <input
+                id="reg-pass"
+                name="password"
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="new-password"
+                required
+                minLength={6}
+                value={form.password}
+                onChange={(e) => setForm({ ...form, password: e.target.value })}
+                placeholder="At least 6 characters"
+                className={`${inputClass} pr-10`}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                className="absolute right-2.5 top-[calc(50%+3px)] -translate-y-1/2 rounded p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+              >
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
           </div>
 
           <div>
@@ -277,15 +308,28 @@ export default function RegisterPage() {
             >
               Confirm Password
             </label>
-            <input
-              id="reg-confirm"
-              type="password"
-              required
-              value={form.confirmPassword}
-              onChange={(e) => setForm({ ...form, confirmPassword: e.target.value })}
-              placeholder="Re-enter your password"
-              className={inputClass}
-            />
+            <div className="relative">
+              <input
+                id="reg-confirm"
+                name="confirm_password"
+                type={showConfirmPassword ? 'text' : 'password'}
+                autoComplete="new-password"
+                required
+                minLength={6}
+                value={form.confirmPassword}
+                onChange={(e) => setForm({ ...form, confirmPassword: e.target.value })}
+                placeholder="Re-enter your password"
+                className={`${inputClass} pr-10`}
+              />
+              <button
+                type="button"
+                onClick={() => setShowConfirmPassword((prev) => !prev)}
+                aria-label={showConfirmPassword ? 'Hide password' : 'Show password'}
+                className="absolute right-2.5 top-[calc(50%+3px)] -translate-y-1/2 rounded p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+              >
+                {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
           </div>
 
           <button
