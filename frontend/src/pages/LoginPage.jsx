@@ -63,7 +63,7 @@ export default function LoginPage() {
         <div className="mb-6">
           <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Welcome back</h1>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Log in with your email (or 8-digit registration number) and password.
+            Log in with your email, full name, or 8-digit registration number and password.
           </p>
         </div>
 
@@ -72,7 +72,11 @@ export default function LoginPage() {
           <Alert type="error" message={error} onDismiss={() => setError('')} />
           {needsVerification && (
             <Link
-              to={`/verify-otp?email=${encodeURIComponent(email.trim())}`}
+              to={
+                email.includes('@')
+                  ? `/verify-otp?email=${encodeURIComponent(email.trim())}`
+                  : '/verify-otp'
+              }
               className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-300"
             >
               <MailCheck className="h-4 w-4" />
@@ -87,7 +91,7 @@ export default function LoginPage() {
               htmlFor="login-email"
               className="block text-sm font-medium text-slate-700 dark:text-slate-300"
             >
-              Email or Registration Number
+              Email, Name, or Registration Number
             </label>
             <input
               id="login-email"
@@ -97,7 +101,7 @@ export default function LoginPage() {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="alex.chen@university.edu or 12505012"
+              placeholder="alex.chen@university.edu, Alex Chen, or 12505012"
               className={inputClass}
             />
           </div>

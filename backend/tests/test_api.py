@@ -196,6 +196,14 @@ def test_first_time_otp_and_password_relogin(test_env):
     assert login_reg.status_code == 200
     assert login_reg.json()["access_token"]
 
+    # Relogging with full name (case-insensitive) + created password also succeeds
+    login_name = client.post(
+        "/api/auth/login",
+        json={"email": "vivek student", "password": "password123"},
+    )
+    assert login_name.status_code == 200
+    assert login_name.json()["access_token"]
+
     # Protected /api/auth/me works with JWT
     assert (
         client.get("/api/auth/me", headers=_auth_header(login_reg.json()["access_token"])).status_code

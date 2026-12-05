@@ -346,19 +346,43 @@ def resend_otp(payload: ResendOtpRequest, db: Database = Depends(get_db)):
 
 @router.post("/login", response_model=AuthResponse)
 def login(payload: LoginRequest, db: Database = Depends(get_db)):
-    """Authenticate a verified student using Email (or 8-digit Reg. Number) and Password."""
+    """Authenticate a verified student using Email, Full Name, or 8-digit Reg. Number and Password."""
     identifier = payload.email.strip()
-    if re.fullmatch(r"\d{8}", identifier):
-        user_doc = db.users.find_one({"registration_number": identifier})
-    else:
+    user_doc = None
+
+    if "@" in identifier:
         clean_email = _validate_email(identifier)
         user_doc = db.users.find_one({"email": clean_email})
-
-    if not user_doc or not verify_password(payload.password, user_doc.get("password_hash", "")):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid email or password.",
+        if not user_doc or not verify_password(payload.password, user_doc.get("password_hash", "")):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid email or password.",
+            )
+    elif re.fullmatch(r"\d{8}", identifier):
+        user_doc = db.users.find_one({"registration_number": identifier})
+        if not user_doc or not verify_password(payload.password, user_doc.get("password_hash", "")):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid registration number or password.",
+            )
+    else:
+        candidates = list(
+            db.users.find({"name": {"$regex": f"^{re.escape(identifier)}$", "$options": "i"}})
         )
+        matched = [
+            doc for doc in candidates if verify_password(payload.password, doc.get("password_hash", ""))
+        ]
+        if len(matched) > 1:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Multiple accounts share this name. Please log in with your email or registration number.",
+            )
+        if not matched:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid username, email, or password.",
+            )
+        user_doc = matched[0]
 
     if not user_doc.get("is_verified", False):
         raise HTTPException(
