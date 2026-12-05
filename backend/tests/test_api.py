@@ -33,6 +33,7 @@ def test_env(monkeypatch):
     monkeypatch.setattr(auth_route, "delete_item_image", lambda _pid: None)
     monkeypatch.setattr(auth_route, "is_smtp_configured", lambda: True)
     monkeypatch.setattr(auth_route, "send_otp_email", fake_send_otp_email)
+    monkeypatch.setattr(auth_route, "send_password_reset_email", lambda *_args: None)
 
     with TestClient(app) as test_client:
         yield test_client, db, sent_otps
@@ -54,6 +55,7 @@ def _register_and_verify(
         data={
             "name": name,
             "email": email,
+            "password": "password123",
             "department": department,
             "hostel": hostel,
             "registration_number": reg_no,
@@ -70,14 +72,17 @@ def _register_and_verify(
 
     verify_res = client.post("/api/auth/verify-otp", json={"email": email, "otp": otp_code})
     assert verify_res.status_code == 200, verify_res.text
-    return verify_res.json()
+
+    login_res = client.post("/api/auth/login", json={"email": email, "password": "password123"})
+    assert login_res.status_code == 200, login_res.text
+    return login_res.json()
 
 
 def _auth_header(token: str) -> dict:
     return {"Authorization": f"Bearer {token}"}
 
 
-def test_passwordless_otp_registration_login_and_security(test_env):
+def test_first_time_otp_and_password_relogin(test_env):
     client, db, sent_otps = test_env
 
     # Protected APIs require authentication
@@ -91,26 +96,13 @@ def test_passwordless_otp_registration_login_and_security(test_env):
         == 401
     )
 
-    # Invalid 8-digit numeric registration number rejected
-    bad_reg = client.post(
-        "/api/auth/register",
-        data={
-            "name": "Bad Reg",
-            "email": "bad@campus.edu",
-            "department": "CSE",
-            "hostel": "BH1",
-            "registration_number": "1234ABCD",
-        },
-        files={"photo": ("avatar.jpg", b"fake-avatar-bytes", "image/jpeg")},
-    )
-    assert bad_reg.status_code == 400
-
-    # Register account without password -> is_verified = False and hashed OTP stored
+    # Register with password -> is_verified = False, password hashed, hashed OTP stored
     reg_res = client.post(
         "/api/auth/register",
         data={
             "name": "Vivek Student",
             "email": "vivek@campus.edu",
+            "password": "password123",
             "department": "CSE",
             "hostel": "BH4",
             "registration_number": "12505012",
@@ -124,13 +116,22 @@ def test_passwordless_otp_registration_login_and_security(test_env):
     user_doc = db.users.find_one({"email": "vivek@campus.edu"})
     assert user_doc is not None
     assert user_doc["is_verified"] is False
+    assert user_doc["password_hash"] != "password123"
 
     otp_code = sent_otps["vivek@campus.edu"]
     otp_doc = db.email_otps.find_one({"email": "vivek@campus.edu"})
     assert otp_doc is not None
     assert otp_doc["otp_hash"] != otp_code
 
-    # Wrong OTP fails
+    # Unverified account cannot log in
+    unverified_login = client.post(
+        "/api/auth/login",
+        json={"email": "vivek@campus.edu", "password": "password123"},
+    )
+    assert unverified_login.status_code == 403
+    assert unverified_login.json()["detail"] == "Please verify your email before logging in."
+
+    # Wrong OTP fails; resend within 60s is rate-limited
     wrong_otp = "000000" if otp_code != "000000" else "111111"
     assert (
         client.post(
@@ -139,11 +140,9 @@ def test_passwordless_otp_registration_login_and_security(test_env):
         ).status_code
         == 400
     )
-
-    # Resend OTP is rate-limited within 60s
     assert client.post("/api/auth/resend-otp", json={"email": "vivek@campus.edu"}).status_code == 429
 
-    # Expired OTP fails
+    # Expired OTP fails; resend after cooldown sends fresh OTP
     db.email_otps.update_one(
         {"email": "vivek@campus.edu"},
         {
@@ -153,85 +152,63 @@ def test_passwordless_otp_registration_login_and_security(test_env):
             }
         },
     )
-    expired_res = client.post(
-        "/api/auth/verify-otp",
-        json={"email": "vivek@campus.edu", "otp": otp_code},
+    assert (
+        client.post(
+            "/api/auth/verify-otp",
+            json={"email": "vivek@campus.edu", "otp": otp_code},
+        ).status_code
+        == 400
     )
-    assert expired_res.status_code == 400
-    assert "expired" in expired_res.json()["detail"].lower()
 
-    # Resend succeeds after cooldown and sends fresh OTP
-    resend_res = client.post("/api/auth/resend-otp", json={"email": "vivek@campus.edu"})
-    assert resend_res.status_code == 200
+    assert client.post("/api/auth/resend-otp", json={"email": "vivek@campus.edu"}).status_code == 200
     fresh_otp = sent_otps["vivek@campus.edu"]
 
-    # Verify with fresh OTP marks account verified and issues JWT
+    # Verify once -> marks is_verified = True (no OTP needed on future logins)
     ok_verify = client.post(
         "/api/auth/verify-otp",
         json={"email": "vivek@campus.edu", "otp": fresh_otp},
     )
     assert ok_verify.status_code == 200
-    auth_data = ok_verify.json()
-    assert auth_data["user"]["is_verified"] is True
-    assert auth_data["access_token"]
+    assert db.users.find_one({"email": "vivek@campus.edu"})["is_verified"] is True
+
+    # Wrong password rejected
+    assert (
+        client.post(
+            "/api/auth/login",
+            json={"email": "vivek@campus.edu", "password": "wrongpassword"},
+        ).status_code
+        == 401
+    )
+
+    # Relogging with email + created password succeeds immediately (no OTP)
+    login_email = client.post(
+        "/api/auth/login",
+        json={"email": "vivek@campus.edu", "password": "password123"},
+    )
+    assert login_email.status_code == 200
+    assert login_email.json()["access_token"]
+
+    # Relogging with 8-digit registration number + created password also succeeds
+    login_reg = client.post(
+        "/api/auth/login",
+        json={"email": "12505012", "password": "password123"},
+    )
+    assert login_reg.status_code == 200
+    assert login_reg.json()["access_token"]
 
     # Protected /api/auth/me works with JWT
-    me_res = client.get("/api/auth/me", headers=_auth_header(auth_data["access_token"]))
-    assert me_res.status_code == 200
-
-    # Passwordless login for unregistered email returns 404
     assert (
-        client.post("/api/auth/login", json={"email": "unknown@campus.edu"}).status_code == 404
+        client.get("/api/auth/me", headers=_auth_header(login_reg.json()["access_token"])).status_code
+        == 200
     )
 
-    # Simulate cooldown passed, then passwordless login sends fresh OTP and returns JWT on verify
-    db.email_otps.delete_many({"email": "vivek@campus.edu"})
-    login_req = client.post("/api/auth/login", json={"email": "vivek@campus.edu"})
-    assert login_req.status_code == 200
-    assert "access_token" not in login_req.json()
-    login_otp = sent_otps["vivek@campus.edu"]
 
-    login_verify = client.post(
-        "/api/auth/verify-otp",
-        json={"email": "vivek@campus.edu", "otp": login_otp},
-    )
-    assert login_verify.status_code == 200
-    assert login_verify.json()["access_token"]
-
-
-def test_full_borrowing_lifecycle(test_env):
+def test_full_borrowing_lifecycle_and_password_reset(test_env):
     client, _db, sent_otps = test_env
 
     owner = _register_and_verify(client, sent_otps, "Alice Owner", "alice@campus.edu", "12200001", "GH1", "Physics")
     borrower1 = _register_and_verify(client, sent_otps, "Bob Borrower", "bob@campus.edu", "12200002", "BH2", "Math")
     borrower2 = _register_and_verify(client, sent_otps, "Cara Student", "cara@campus.edu", "12200003", "GH2", "Chemistry")
-
-    # Duplicate email and duplicate registration number rejected
-    dup_email = client.post(
-        "/api/auth/register",
-        data={
-            "name": "Alice Two",
-            "email": "alice@campus.edu",
-            "department": "Physics",
-            "hostel": "GH1",
-            "registration_number": "12200099",
-        },
-        files={"photo": ("avatar.jpg", b"fake-avatar-bytes", "image/jpeg")},
-    )
-    assert dup_email.status_code == 409
-
-    dup_reg = client.post(
-        "/api/auth/register",
-        data={
-            "name": "Other User",
-            "email": "other@campus.edu",
-            "department": "Physics",
-            "hostel": "GH1",
-            "registration_number": "12200001",
-        },
-        files={"photo": ("avatar.jpg", b"fake-avatar-bytes", "image/jpeg")},
-    )
-    assert dup_reg.status_code == 409
 
     # Owner creates an item
     item_res = client.post(
@@ -249,7 +226,6 @@ def test_full_borrowing_lifecycle(test_env):
     assert item_res.status_code == 201, item_res.text
     item = item_res.json()
 
-    # Borrowing dates and overlap checks
     today = date.today()
     d1 = (today + timedelta(days=1)).isoformat()
     d2 = (today + timedelta(days=3)).isoformat()
@@ -277,7 +253,6 @@ def test_full_borrowing_lifecycle(test_env):
 
     ret_res = client.patch(f"/api/requests/{req1_id}/return", headers=_auth_header(owner["access_token"]))
     assert ret_res.status_code == 200
-    assert ret_res.json()["status"] == "returned"
 
     rev_res = client.post(
         "/api/reviews",

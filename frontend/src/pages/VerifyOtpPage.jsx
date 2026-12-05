@@ -1,19 +1,18 @@
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, MailCheck, RefreshCw, ShieldCheck } from 'lucide-react';
-import { resendEmailOtp } from '../api/authApi';
+import { resendEmailOtp, verifyEmailOtp } from '../api/authApi';
 import { useAuth } from '../context/AuthContext';
 import Alert from '../components/common/Alert';
 import { getErrorMessage } from '../utils/formatters';
 
 export default function VerifyOtpPage() {
-  const { isAuthenticated, verifyOtp } = useAuth();
+  const { isAuthenticated } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
   const initialEmail = location.state?.email || searchParams.get('email') || '';
-  const redirectTarget = location.state?.from || '/';
   const initialInfo =
     location.state?.message ||
     (initialEmail
@@ -38,7 +37,7 @@ export default function VerifyOtpPage() {
   }, [cooldown]);
 
   if (isAuthenticated) {
-    return <Navigate to={redirectTarget} replace />;
+    return <Navigate to="/" replace />;
   }
 
   const handleVerify = async (e) => {
@@ -58,8 +57,15 @@ export default function VerifyOtpPage() {
 
     setVerifying(true);
     try {
-      await verifyOtp({ email: cleanEmail, otp: cleanOtp });
-      navigate(redirectTarget, { replace: true });
+      const res = await verifyEmailOtp({ email: cleanEmail, otp: cleanOtp });
+      navigate('/login', {
+        replace: true,
+        state: {
+          email: res.email || cleanEmail,
+          verifiedMessage:
+            res.message || 'Email verified successfully! Log in with your password.',
+        },
+      });
     } catch (err) {
       setError(getErrorMessage(err, 'OTP verification failed. Please check the code and try again.'));
     } finally {
@@ -113,10 +119,10 @@ export default function VerifyOtpPage() {
           </div>
           <div>
             <h1 className="text-2xl font-bold text-slate-900 dark:text-white">
-              Verify Email OTP
+              Verify Your Email
             </h1>
             <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-              Enter the 6-digit code sent to your email to continue.
+              One-time verification to activate your account.
             </p>
           </div>
         </div>
@@ -177,7 +183,7 @@ export default function VerifyOtpPage() {
             className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
             <ShieldCheck className="h-4 w-4" />
-            {verifying ? 'Verifying OTP...' : 'Verify & Continue'}
+            {verifying ? 'Verifying OTP...' : 'Verify Email'}
           </button>
         </form>
 

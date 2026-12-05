@@ -1,10 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import {
-  fetchCurrentUser,
-  loginStudent,
-  registerStudent,
-  verifyEmailOtp,
-} from '../api/authApi';
+import { fetchCurrentUser, loginStudent, registerStudent } from '../api/authApi';
 import { TOKEN_STORAGE_KEY, USER_STORAGE_KEY } from '../api/axios';
 
 const AuthContext = createContext(null);
@@ -64,18 +59,14 @@ export function AuthProvider({ children }) {
     return () => window.removeEventListener('borrowbuddy:unauthorized', handleUnauthorized);
   }, [clearSession]);
 
-  const login = async (payload) => {
-    return loginStudent(payload);
+  const login = async (credentials) => {
+    const data = await loginStudent(credentials);
+    persistSession(data.access_token, data.user);
+    return data.user;
   };
 
   const register = async (payload) => {
     return registerStudent(payload);
-  };
-
-  const verifyOtp = async (payload) => {
-    const data = await verifyEmailOtp(payload);
-    persistSession(data.access_token, data.user);
-    return data.user;
   };
 
   const logout = () => {
@@ -91,7 +82,6 @@ export function AuthProvider({ children }) {
         initializing,
         login,
         register,
-        verifyOtp,
         logout,
         refreshUser,
       }}

@@ -33,7 +33,7 @@ class UserPublic(BaseModel):
     created_at: str | None = None
 
 
-class OtpChallengeResponse(BaseModel):
+class RegisterResponse(BaseModel):
     message: str
     email: str
     requires_verification: bool = True
@@ -41,7 +41,8 @@ class OtpChallengeResponse(BaseModel):
 
 
 class LoginRequest(BaseModel):
-    email: EmailStr
+    email: str = Field(..., min_length=3, max_length=120)
+    password: str = Field(..., min_length=1)
 
 
 class VerifyOtpRequest(BaseModel):
@@ -57,3 +58,18 @@ class AuthResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
     user: UserPublic
+
+
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+
+
+class ForgotPasswordResponse(BaseModel):
+    message: str
+    email_sent: bool = False
+    reset_link: str | None = None
+
+
+class ResetPasswordRequest(BaseModel):
+    reset_token: str = Field(..., min_length=1)
+    new_password: str = Field(..., min_length=6, max_length=128)

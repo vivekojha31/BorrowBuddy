@@ -26,3 +26,13 @@ export async function fetchCurrentUser() {
   const { data } = await api.get('/auth/me');
   return data;
 }
+
+export async function verifyForgotPassword(payload) {
+  const { data } = await api.post('/auth/forgot-password', payload);
+  return data;
+}
+
+export async function resetPassword(payload) {
+  const { data } = await api.post('/auth/reset-password', payload);
+  return data;
+}

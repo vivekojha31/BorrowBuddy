@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta, timezone
 import re
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+import jwt
 from pydantic import EmailStr, TypeAdapter, ValidationError
 from pymongo.database import Database
 from pymongo.errors import DuplicateKeyError
@@ -11,21 +12,32 @@ from app.dependencies import get_current_user
 from app.models.user import (
     ALLOWED_HOSTELS,
     AuthResponse,
+    ForgotPasswordRequest,
+    ForgotPasswordResponse,
     LoginRequest,
-    OtpChallengeResponse,
+    RegisterResponse,
     ResendOtpRequest,
+    ResetPasswordRequest,
     UserPublic,
     VerifyOtpRequest,
 )
 from app.services.cloudinary_service import delete_item_image, upload_profile_image
-from app.services.email_service import is_smtp_configured, send_otp_email
+from app.services.email_service import (
+    is_smtp_configured,
+    send_otp_email,
+    send_password_reset_email,
+)
 from app.utils.security import (
     create_access_token,
+    create_password_reset_token,
     generate_otp_code,
     hash_otp,
+    hash_password,
     verify_otp_hash,
+    verify_password,
+    verify_password_reset_token,
 )
-from app.utils.serializers import serialize_user
+from app.utils.serializers import parse_object_id, serialize_user
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 _email_adapter = TypeAdapter(EmailStr)
@@ -142,17 +154,18 @@ def _issue_and_send_otp(db: Database, user_doc: dict, check_rate_limit: bool = T
         ) from exc
 
 
-@router.post("/register", response_model=OtpChallengeResponse, status_code=status.HTTP_201_CREATED)
+@router.post("/register", response_model=RegisterResponse, status_code=status.HTTP_201_CREATED)
 async def register(
     name: str = Form(...),
     email: str = Form(...),
+    password: str = Form(...),
     department: str = Form(...),
     hostel: str = Form(...),
     registration_number: str = Form(...),
     photo: UploadFile = File(...),
     db: Database = Depends(get_db),
 ):
-    """Register a new unverified student account (passwordless) and send a 6-digit OTP email."""
+    """Register a new unverified student account with password and send a 6-digit OTP email."""
     clean_name = name.strip()
     clean_dept = department.strip()
     if len(clean_name) < 2 or len(clean_name) > 80:
@@ -164,6 +177,11 @@ async def register(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Department must be between 2 and 100 characters.",
+        )
+    if len(password) < 6 or len(password) > 128:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Password must be between 6 and 128 characters.",
         )
 
     clean_email = _validate_email(email)
@@ -185,7 +203,7 @@ async def register(
     if db.users.find_one({"email": clean_email}):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="An account with this email already exists. Please log in instead.",
+            detail="An account with this email already exists.",
         )
     if db.users.find_one({"registration_number": clean_reg}):
         raise HTTPException(
@@ -198,6 +216,7 @@ async def register(
     user_doc = {
         "name": clean_name,
         "email": clean_email,
+        "password_hash": hash_password(password),
         "department": clean_dept,
         "hostel": clean_hostel,
         "registration_number": clean_reg,
@@ -227,39 +246,17 @@ async def register(
         delete_item_image(photo_public_id)
         raise
 
-    return OtpChallengeResponse(
-        message=f"A 6-digit verification OTP has been sent to {clean_email}.",
+    return RegisterResponse(
+        message=f"Registration successful! Enter the 6-digit OTP sent to {clean_email} to verify your email.",
         email=clean_email,
         requires_verification=True,
         resend_cooldown_seconds=settings.OTP_RESEND_COOLDOWN_SECONDS,
     )
 
 
-@router.post("/login", response_model=OtpChallengeResponse)
-def login(payload: LoginRequest, db: Database = Depends(get_db)):
-    """Start passwordless sign-in by sending a 6-digit OTP to the registered email."""
-    settings = get_settings()
-    clean_email = _validate_email(str(payload.email))
-    user_doc = db.users.find_one({"email": clean_email})
-    if not user_doc:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="No student account found with this email. Please sign up first.",
-        )
-
-    _issue_and_send_otp(db, user_doc, check_rate_limit=True)
-
-    return OtpChallengeResponse(
-        message=f"A 6-digit login OTP has been sent to {clean_email}.",
-        email=clean_email,
-        requires_verification=True,
-        resend_cooldown_seconds=settings.OTP_RESEND_COOLDOWN_SECONDS,
-    )
-
-
-@router.post("/verify-otp", response_model=AuthResponse)
+@router.post("/verify-otp")
 def verify_otp(payload: VerifyOtpRequest, db: Database = Depends(get_db)):
-    """Verify the 6-digit OTP, mark account verified, and issue a JWT session."""
+    """Verify a student's email once using the 6-digit OTP and mark the account verified."""
     settings = get_settings()
     clean_email = _validate_email(str(payload.email))
     user_doc = db.users.find_one({"email": clean_email})
@@ -267,6 +264,12 @@ def verify_otp(payload: VerifyOtpRequest, db: Database = Depends(get_db)):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="No student account found with this email.",
+        )
+
+    if user_doc.get("is_verified", False):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Email is already verified. Please log in with your password.",
         )
 
     otp_doc = db.email_otps.find_one({"email": clean_email})
@@ -309,14 +312,15 @@ def verify_otp(payload: VerifyOtpRequest, db: Database = Depends(get_db)):
     )
     db.email_otps.delete_one({"_id": otp_doc["_id"]})
 
-    updated_user = db.users.find_one({"_id": user_doc["_id"]})
-    token = create_access_token(str(updated_user["_id"]))
-    return AuthResponse(access_token=token, user=UserPublic(**serialize_user(updated_user)))
+    return {
+        "message": "Email verified successfully! You can now log in with your password.",
+        "email": clean_email,
+    }
 
 
-@router.post("/resend-otp", response_model=OtpChallengeResponse)
+@router.post("/resend-otp")
 def resend_otp(payload: ResendOtpRequest, db: Database = Depends(get_db)):
-    """Resend a fresh 6-digit OTP to a student's email with rate limiting."""
+    """Resend a fresh 6-digit OTP to an unverified student account with rate limiting."""
     settings = get_settings()
     clean_email = _validate_email(str(payload.email))
     user_doc = db.users.find_one({"email": clean_email})
@@ -326,17 +330,118 @@ def resend_otp(payload: ResendOtpRequest, db: Database = Depends(get_db)):
             detail="No student account found with this email.",
         )
 
+    if user_doc.get("is_verified", False):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="This email is already verified. Please log in.",
+        )
+
     _issue_and_send_otp(db, user_doc, check_rate_limit=True)
 
-    return OtpChallengeResponse(
-        message=f"A new 6-digit OTP has been sent to {clean_email}.",
-        email=clean_email,
-        requires_verification=True,
-        resend_cooldown_seconds=settings.OTP_RESEND_COOLDOWN_SECONDS,
-    )
+    return {
+        "message": f"A new 6-digit OTP has been sent to {clean_email}.",
+        "resend_cooldown_seconds": settings.OTP_RESEND_COOLDOWN_SECONDS,
+    }
+
+
+@router.post("/login", response_model=AuthResponse)
+def login(payload: LoginRequest, db: Database = Depends(get_db)):
+    """Authenticate a verified student using Email (or 8-digit Reg. Number) and Password."""
+    identifier = payload.email.strip()
+    if re.fullmatch(r"\d{8}", identifier):
+        user_doc = db.users.find_one({"registration_number": identifier})
+    else:
+        clean_email = _validate_email(identifier)
+        user_doc = db.users.find_one({"email": clean_email})
+
+    if not user_doc or not verify_password(payload.password, user_doc.get("password_hash", "")):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid email or password.",
+        )
+
+    if not user_doc.get("is_verified", False):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Please verify your email before logging in.",
+        )
+
+    token = create_access_token(str(user_doc["_id"]))
+    return AuthResponse(access_token=token, user=UserPublic(**serialize_user(user_doc)))
 
 
 @router.get("/me", response_model=UserPublic)
 def get_me(current_user: dict = Depends(get_current_user)):
     """Return the currently authenticated student's profile."""
     return UserPublic(**serialize_user(current_user))
+
+
+@router.post("/forgot-password", response_model=ForgotPasswordResponse)
+def forgot_password(
+    payload: ForgotPasswordRequest,
+    db: Database = Depends(get_db),
+):
+    """Send a password reset link to the student's registered email address."""
+    clean_email = _validate_email(str(payload.email))
+    user_doc = db.users.find_one({"email": clean_email})
+    if not user_doc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No student account found with this email address. Please sign up first.",
+        )
+
+    settings = get_settings()
+    reset_token = create_password_reset_token(str(user_doc["_id"]))
+    reset_link = f"{settings.frontend_base_url}/reset-password?token={reset_token}"
+
+    if is_smtp_configured():
+        try:
+            send_password_reset_email(clean_email, user_doc.get("name", "Student"), reset_link)
+        except Exception as exc:
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail="Failed to send password reset email. Please check email settings.",
+            ) from exc
+        return ForgotPasswordResponse(
+            message=f"Password reset link has been sent to {clean_email}.",
+            email_sent=True,
+        )
+
+    return ForgotPasswordResponse(
+        message="Email delivery is not configured on the server yet. Open the reset link below:",
+        email_sent=False,
+        reset_link=reset_link,
+    )
+
+
+@router.post("/reset-password")
+def reset_password(
+    payload: ResetPasswordRequest,
+    db: Database = Depends(get_db),
+):
+    """Reset a student's password using a valid short-lived reset token."""
+    try:
+        user_id = verify_password_reset_token(payload.reset_token)
+    except jwt.ExpiredSignatureError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Reset link expired. Please request a new reset link.",
+        ) from exc
+    except jwt.InvalidTokenError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid password reset token.",
+        ) from exc
+
+    obj_id = parse_object_id(user_id, "user ID")
+    result = db.users.update_one(
+        {"_id": obj_id},
+        {"$set": {"password_hash": hash_password(payload.new_password)}},
+    )
+    if result.matched_count == 0:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Student account not found.",
+        )
+
+    return {"message": "Password reset successful. You can now log in with your new password."}
