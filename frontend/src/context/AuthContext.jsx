@@ -66,9 +66,7 @@ export function AuthProvider({ children }) {
   };
 
   const register = async (payload) => {
-    const data = await registerStudent(payload);
-    persistSession(data.access_token, data.user);
-    return data.user;
+    return registerStudent(payload);
   };
 
   const logout = () => {

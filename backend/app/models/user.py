@@ -27,9 +27,31 @@ class UserPublic(BaseModel):
     hostel: str = ""
     registration_number: str = ""
     photo_url: str = ""
+    is_verified: bool = False
     rating_avg: float = 0.0
     rating_count: int = 0
     created_at: str | None = None
+
+
+class RegisterResponse(BaseModel):
+    message: str
+    email: str
+    requires_verification: bool = True
+    resend_cooldown_seconds: int = 60
+
+
+class LoginRequest(BaseModel):
+    email: EmailStr
+    password: str = Field(..., min_length=1)
+
+
+class VerifyOtpRequest(BaseModel):
+    email: EmailStr
+    otp: str = Field(..., pattern=r"^\d{6}$")
+
+
+class ResendOtpRequest(BaseModel):
+    email: EmailStr
 
 
 class AuthResponse(BaseModel):

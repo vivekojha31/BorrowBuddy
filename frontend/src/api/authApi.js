@@ -7,10 +7,18 @@ export async function registerStudent(formData) {
   return data;
 }
 
-export async function loginStudent(formData) {
-  const { data } = await api.post('/auth/login', formData, {
-    headers: { 'Content-Type': 'multipart/form-data' },
-  });
+export async function verifyEmailOtp(payload) {
+  const { data } = await api.post('/auth/verify-otp', payload);
+  return data;
+}
+
+export async function resendEmailOtp(payload) {
+  const { data } = await api.post('/auth/resend-otp', payload);
+  return data;
+}
+
+export async function loginStudent(payload) {
+  const { data } = await api.post('/auth/login', payload);
   return data;
 }
 

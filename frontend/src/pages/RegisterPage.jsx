@@ -90,8 +90,15 @@ export default function RegisterPage() {
 
     setSubmitting(true);
     try {
-      await register(payload);
-      navigate('/', { replace: true });
+      const res = await register(payload);
+      navigate('/verify-otp', {
+        replace: true,
+        state: {
+          email: res.email || form.email.trim().toLowerCase(),
+          message: res.message,
+          cooldown: res.resend_cooldown_seconds ?? 60,
+        },
+      });
     } catch (err) {
       setError(getErrorMessage(err, 'Registration failed. Please check your details.'));
     } finally {

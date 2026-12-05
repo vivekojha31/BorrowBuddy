@@ -35,6 +35,7 @@ def serialize_user_summary(doc: dict | None) -> dict | None:
         "hostel": doc.get("hostel", ""),
         "registration_number": doc.get("registration_number", ""),
         "photo_url": doc.get("photo_url", ""),
+        "is_verified": bool(doc.get("is_verified", False)),
         "rating_avg": round(float(doc.get("rating_avg", 0.0)), 2),
         "rating_count": int(doc.get("rating_count", 0)),
     }
@@ -50,6 +51,7 @@ def serialize_user(doc: dict) -> dict:
         "hostel": doc.get("hostel", ""),
         "registration_number": doc.get("registration_number", ""),
         "photo_url": doc.get("photo_url", ""),
+        "is_verified": bool(doc.get("is_verified", False)),
         "rating_avg": round(float(doc.get("rating_avg", 0.0)), 2),
         "rating_count": int(doc.get("rating_count", 0)),
         "created_at": _iso(doc.get("created_at")),

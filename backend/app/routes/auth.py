@@ -1,11 +1,11 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import re
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+import jwt
 from pydantic import EmailStr, TypeAdapter, ValidationError
 from pymongo.database import Database
 from pymongo.errors import DuplicateKeyError
 
-import jwt
 from app.config import get_settings
 from app.database import get_db
 from app.dependencies import get_current_user
@@ -14,15 +14,26 @@ from app.models.user import (
     AuthResponse,
     ForgotPasswordRequest,
     ForgotPasswordResponse,
+    LoginRequest,
+    RegisterResponse,
+    ResendOtpRequest,
     ResetPasswordRequest,
     UserPublic,
+    VerifyOtpRequest,
 )
 from app.services.cloudinary_service import delete_item_image, upload_profile_image
-from app.services.email_service import is_smtp_configured, send_password_reset_email
+from app.services.email_service import (
+    is_smtp_configured,
+    send_otp_email,
+    send_password_reset_email,
+)
 from app.utils.security import (
     create_access_token,
     create_password_reset_token,
+    generate_otp_code,
+    hash_otp,
     hash_password,
+    verify_otp_hash,
     verify_password,
     verify_password_reset_token,
 )
@@ -30,6 +41,14 @@ from app.utils.serializers import parse_object_id, serialize_user
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 _email_adapter = TypeAdapter(EmailStr)
+
+
+def _as_utc(dt: datetime | None) -> datetime | None:
+    if dt is None:
+        return None
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
 
 
 def _validate_email(email: str) -> str:
@@ -60,7 +79,82 @@ def _validate_hostel_and_reg(hostel: str, registration_number: str) -> tuple[str
     return clean_hostel, clean_reg
 
 
-@router.post("/register", response_model=AuthResponse, status_code=status.HTTP_201_CREATED)
+def _issue_and_send_otp(db: Database, user_doc: dict, check_rate_limit: bool = True) -> None:
+    """Generate, hash, rate-limit, store, and email a 6-digit verification OTP."""
+    settings = get_settings()
+    if not is_smtp_configured():
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Email verification service (SMTP) is not configured on the server.",
+        )
+
+    now = datetime.now(timezone.utc)
+    clean_email = user_doc["email"]
+    existing_otp = db.email_otps.find_one({"email": clean_email})
+
+    resend_count = 1
+    window_start = now
+
+    if check_rate_limit and existing_otp:
+        last_sent = _as_utc(existing_otp.get("last_sent_at"))
+        if last_sent:
+            elapsed = (now - last_sent).total_seconds()
+            if elapsed < settings.OTP_RESEND_COOLDOWN_SECONDS:
+                wait_seconds = int(settings.OTP_RESEND_COOLDOWN_SECONDS - elapsed) + 1
+                raise HTTPException(
+                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                    detail=f"Please wait {wait_seconds} seconds before requesting another OTP.",
+                    headers={"Retry-After": str(wait_seconds)},
+                )
+
+        prev_window_start = _as_utc(existing_otp.get("window_start_at")) or now
+        if (now - prev_window_start) < timedelta(hours=1):
+            prev_count = int(existing_otp.get("resend_count", 0))
+            if prev_count >= settings.OTP_MAX_RESENDS_PER_HOUR:
+                raise HTTPException(
+                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                    detail="Too many OTP requests. Please wait an hour before trying again.",
+                )
+            resend_count = prev_count + 1
+            window_start = prev_window_start
+
+    otp_code = generate_otp_code()
+    otp_hash = hash_otp(str(user_doc["_id"]), otp_code)
+    expires_at = now + timedelta(minutes=settings.OTP_EXPIRE_MINUTES)
+
+    db.email_otps.update_one(
+        {"email": clean_email},
+        {
+            "$set": {
+                "user_id": user_doc["_id"],
+                "email": clean_email,
+                "otp_hash": otp_hash,
+                "expires_at": expires_at,
+                "attempts": 0,
+                "last_sent_at": now,
+                "resend_count": resend_count,
+                "window_start_at": window_start,
+            }
+        },
+        upsert=True,
+    )
+
+    try:
+        send_otp_email(
+            clean_email,
+            user_doc.get("name", "Student"),
+            otp_code,
+            settings.OTP_EXPIRE_MINUTES,
+        )
+    except Exception as exc:
+        db.email_otps.delete_one({"email": clean_email})
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Failed to send OTP verification email. Please check email settings.",
+        ) from exc
+
+
+@router.post("/register", response_model=RegisterResponse, status_code=status.HTTP_201_CREATED)
 async def register(
     name: str = Form(...),
     email: str = Form(...),
@@ -71,7 +165,7 @@ async def register(
     photo: UploadFile = File(...),
     db: Database = Depends(get_db),
 ):
-    """Register a new student account with hostel, 8-char registration number, and photograph."""
+    """Register a new unverified student account and send a 6-digit OTP email."""
     clean_name = name.strip()
     clean_dept = department.strip()
     if len(clean_name) < 2 or len(clean_name) > 80:
@@ -128,6 +222,7 @@ async def register(
         "registration_number": clean_reg,
         "photo_url": photo_url,
         "photo_public_id": photo_public_id,
+        "is_verified": False,
         "rating_avg": 0.0,
         "rating_count": 0,
         "created_at": datetime.now(timezone.utc),
@@ -143,70 +238,128 @@ async def register(
         ) from exc
 
     user_doc["_id"] = result.inserted_id
-    token = create_access_token(str(result.inserted_id))
-    return AuthResponse(access_token=token, user=UserPublic(**serialize_user(user_doc)))
+
+    try:
+        _issue_and_send_otp(db, user_doc, check_rate_limit=False)
+    except HTTPException:
+        db.users.delete_one({"_id": result.inserted_id})
+        delete_item_image(photo_public_id)
+        raise
+
+    return RegisterResponse(
+        message=f"Registration successful! A 6-digit verification OTP has been sent to {clean_email}.",
+        email=clean_email,
+        requires_verification=True,
+        resend_cooldown_seconds=settings.OTP_RESEND_COOLDOWN_SECONDS,
+    )
+
+
+@router.post("/verify-otp")
+def verify_otp(payload: VerifyOtpRequest, db: Database = Depends(get_db)):
+    """Verify a student's email using the 6-digit OTP and mark the account as verified."""
+    settings = get_settings()
+    clean_email = _validate_email(str(payload.email))
+    user_doc = db.users.find_one({"email": clean_email})
+    if not user_doc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No student account found with this email.",
+        )
+
+    if user_doc.get("is_verified", False):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Email is already verified. Please log in.",
+        )
+
+    otp_doc = db.email_otps.find_one({"email": clean_email})
+    if not otp_doc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No active OTP found. Please request a new OTP.",
+        )
+
+    now = datetime.now(timezone.utc)
+    expires_at = _as_utc(otp_doc.get("expires_at"))
+    if not expires_at or now > expires_at:
+        db.email_otps.delete_one({"_id": otp_doc["_id"]})
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="OTP has expired. Please click Resend OTP for a new code.",
+        )
+
+    attempts = int(otp_doc.get("attempts", 0))
+    if attempts >= settings.OTP_MAX_ATTEMPTS:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many incorrect OTP attempts. Please request a new OTP.",
+        )
+
+    if not verify_otp_hash(str(user_doc["_id"]), payload.otp, otp_doc.get("otp_hash", "")):
+        db.email_otps.update_one(
+            {"_id": otp_doc["_id"]},
+            {"$inc": {"attempts": 1}},
+        )
+        remaining = max(settings.OTP_MAX_ATTEMPTS - (attempts + 1), 0)
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Invalid OTP code. {remaining} attempt(s) remaining.",
+        )
+
+    db.users.update_one(
+        {"_id": user_doc["_id"]},
+        {"$set": {"is_verified": True, "verified_at": now}},
+    )
+    db.email_otps.delete_one({"_id": otp_doc["_id"]})
+
+    return {"message": "Email verified successfully! You can now log in."}
+
+
+@router.post("/resend-otp")
+def resend_otp(payload: ResendOtpRequest, db: Database = Depends(get_db)):
+    """Resend a fresh 6-digit OTP to an unverified student account with rate limiting."""
+    settings = get_settings()
+    clean_email = _validate_email(str(payload.email))
+    user_doc = db.users.find_one({"email": clean_email})
+    if not user_doc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No student account found with this email.",
+        )
+
+    if user_doc.get("is_verified", False):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="This email is already verified. Please log in.",
+        )
+
+    _issue_and_send_otp(db, user_doc, check_rate_limit=True)
+
+    return {
+        "message": f"A new 6-digit OTP has been sent to {clean_email}.",
+        "resend_cooldown_seconds": settings.OTP_RESEND_COOLDOWN_SECONDS,
+    }
 
 
 @router.post("/login", response_model=AuthResponse)
-async def login(
-    email: str = Form(...),
-    password: str = Form(...),
-    hostel: str = Form(...),
-    registration_number: str = Form(...),
-    photo: UploadFile | None = File(default=None),
-    db: Database = Depends(get_db),
-):
-    """Authenticate a student and verify/update hostel, 8-char registration number, and photograph."""
-    clean_email = _validate_email(email)
-    clean_hostel, clean_reg = _validate_hostel_and_reg(hostel, registration_number)
-
+def login(payload: LoginRequest, db: Database = Depends(get_db)):
+    """Authenticate a verified student with email and password and issue a JWT."""
+    clean_email = _validate_email(str(payload.email))
     user_doc = db.users.find_one({"email": clean_email})
-    if not user_doc or not verify_password(password, user_doc.get("password_hash", "")):
+    if not user_doc or not verify_password(payload.password, user_doc.get("password_hash", "")):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password.",
         )
 
-    existing_reg = user_doc.get("registration_number", "")
-    if existing_reg and existing_reg != clean_reg:
+    if not user_doc.get("is_verified", False):
         raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Registration number does not match this student account.",
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Please verify your email before logging in.",
         )
 
-    if not existing_reg:
-        conflict = db.users.find_one(
-            {"registration_number": clean_reg, "_id": {"$ne": user_doc["_id"]}}
-        )
-        if conflict:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="This registration number is already linked to another account.",
-            )
-
-    updates: dict = {
-        "hostel": clean_hostel,
-        "registration_number": clean_reg,
-    }
-
-    if photo is not None and photo.filename:
-        old_public_id = user_doc.get("photo_public_id")
-        new_photo_url, new_photo_public_id = await upload_profile_image(photo)
-        updates["photo_url"] = new_photo_url
-        updates["photo_public_id"] = new_photo_public_id
-        if old_public_id:
-            delete_item_image(old_public_id)
-    elif not user_doc.get("photo_url"):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Please upload your student photograph.",
-        )
-
-    db.users.update_one({"_id": user_doc["_id"]}, {"$set": updates})
-    updated_user = db.users.find_one({"_id": user_doc["_id"]})
-
-    token = create_access_token(str(updated_user["_id"]))
-    return AuthResponse(access_token=token, user=UserPublic(**serialize_user(updated_user)))
+    token = create_access_token(str(user_doc["_id"]))
+    return AuthResponse(access_token=token, user=UserPublic(**serialize_user(user_doc)))
 
 
 @router.get("/me", response_model=UserPublic)

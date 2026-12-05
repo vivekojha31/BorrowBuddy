@@ -14,6 +14,8 @@ def ensure_indexes(db: Database) -> None:
     """Create indexes for fast lookups and data integrity."""
     db.users.create_index("email", unique=True)
     db.users.create_index("registration_number", sparse=True)
+    db.email_otps.create_index("email", unique=True)
+    db.email_otps.create_index("user_id")
     db.items.create_index("owner_id")
     db.items.create_index([("is_available", ASCENDING), ("category", ASCENDING)])
     db.borrow_requests.create_index(

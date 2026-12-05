@@ -10,6 +10,65 @@ def is_smtp_configured() -> bool:
     return bool(settings.SMTP_HOST and settings.SMTP_USER and settings.SMTP_PASSWORD)
 
 
+def _send_email_message(msg: EmailMessage) -> None:
+    settings = get_settings()
+    if settings.SMTP_PORT == 465:
+        with smtplib.SMTP_SSL(settings.SMTP_HOST, settings.SMTP_PORT, timeout=15) as server:
+            server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
+            server.send_message(msg)
+    else:
+        with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=15) as server:
+            server.starttls()
+            server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
+            server.send_message(msg)
+
+
+def send_otp_email(
+    to_email: str,
+    student_name: str,
+    otp_code: str,
+    expire_minutes: int = 5,
+) -> None:
+    """Send a 6-digit email verification OTP via SMTP."""
+    settings = get_settings()
+    sender = settings.SMTP_FROM.strip() or settings.SMTP_USER
+
+    msg = EmailMessage()
+    msg["Subject"] = "BorrowBuddy — Verify Your Email (OTP)"
+    msg["From"] = f"BorrowBuddy <{sender}>"
+    msg["To"] = to_email
+
+    msg.set_content(
+        f"Hi {student_name},\n\n"
+        f"Your BorrowBuddy verification OTP is: {otp_code}\n\n"
+        f"This code expires in {expire_minutes} minutes.\n"
+        f"If you did not create a BorrowBuddy account, please ignore this email.\n"
+    )
+    msg.add_alternative(
+        f"""
+        <div style="font-family: Arial, sans-serif; max-width: 520px; margin: 0 auto; color: #1e293b;">
+          <h2 style="color: #4f46e5;">Verify your BorrowBuddy email</h2>
+          <p>Hi {student_name},</p>
+          <p>Use the 6-digit verification code below to activate your student account:</p>
+          <div style="margin: 24px 0; padding: 16px; background-color: #eef2ff; border-radius: 10px; text-align: center;">
+            <span style="font-size: 32px; font-weight: 700; letter-spacing: 8px; color: #3730a3;">
+              {otp_code}
+            </span>
+          </div>
+          <p style="font-size: 13px; color: #475569;">
+            This OTP expires in <strong>{expire_minutes} minutes</strong>. Never share it with anyone.
+          </p>
+          <p style="font-size: 12px; color: #94a3b8;">
+            If you did not register on BorrowBuddy, you can safely ignore this email.
+          </p>
+        </div>
+        """,
+        subtype="html",
+    )
+
+    _send_email_message(msg)
+
+
 def send_password_reset_email(to_email: str, student_name: str, reset_link: str) -> None:
     """Send a password reset link email via SMTP."""
     settings = get_settings()
@@ -52,12 +111,4 @@ def send_password_reset_email(to_email: str, student_name: str, reset_link: str)
         subtype="html",
     )
 
-    if settings.SMTP_PORT == 465:
-        with smtplib.SMTP_SSL(settings.SMTP_HOST, settings.SMTP_PORT, timeout=15) as server:
-            server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
-            server.send_message(msg)
-    else:
-        with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=15) as server:
-            server.starttls()
-            server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
-            server.send_message(msg)
+    _send_email_message(msg)

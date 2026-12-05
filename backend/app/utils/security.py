@@ -1,4 +1,7 @@
 from datetime import datetime, timedelta, timezone
+import hashlib
+import hmac
+import secrets
 import bcrypt
 import jwt
 
@@ -16,6 +19,31 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
     if not hashed_password:
         return False
     return bcrypt.checkpw(plain_password.encode("utf-8"), hashed_password.encode("utf-8"))
+
+
+def generate_otp_code() -> str:
+    """Generate a cryptographically random 6-digit numeric OTP."""
+    return f"{secrets.randbelow(1_000_000):06d}"
+
+
+def _otp_hmac_key() -> bytes:
+    settings = get_settings()
+    secret = settings.OTP_SECRET_KEY.strip() or settings.JWT_SECRET_KEY
+    return secret.encode("utf-8")
+
+
+def hash_otp(user_id: str, otp_code: str) -> str:
+    """Hash a 6-digit OTP using HMAC-SHA256 bound to the user ID and server OTP secret."""
+    message = f"{user_id}:{otp_code}".encode("utf-8")
+    return hmac.new(_otp_hmac_key(), message, hashlib.sha256).hexdigest()
+
+
+def verify_otp_hash(user_id: str, otp_code: str, expected_hash: str) -> bool:
+    """Verify an OTP in constant time against its stored hash."""
+    if not expected_hash:
+        return False
+    computed = hash_otp(user_id, otp_code)
+    return hmac.compare_digest(computed, expected_hash)
 
 
 def create_access_token(user_id: str, extra_claims: dict | None = None) -> str:

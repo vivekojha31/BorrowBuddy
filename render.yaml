@@ -20,6 +20,10 @@ services:
         value: HS256
       - key: JWT_ACCESS_TOKEN_EXPIRE_MINUTES
         value: "1440"
+      - key: OTP_SECRET_KEY
+        generateValue: true
+      - key: OTP_EXPIRE_MINUTES
+        value: "5"
       - key: CLOUDINARY_CLOUD_NAME
         sync: false
       - key: CLOUDINARY_API_KEY
