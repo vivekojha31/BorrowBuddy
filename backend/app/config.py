@@ -26,6 +26,8 @@ class Settings(BaseSettings):
     ALLOWED_EMAIL_DOMAINS: str = ""
 
     FRONTEND_URL: str = ""
+    EMAIL_WEBHOOK_URL: str = ""
+    EMAIL_WEBHOOK_SECRET: str = ""
     BREVO_API_KEY: str = ""
     RESEND_API_KEY: str = ""
     EMAIL_FROM: str = ""

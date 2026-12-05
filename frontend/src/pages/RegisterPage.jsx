@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
-import { Camera, Eye, EyeOff, UserPlus } from 'lucide-react';
+import { Camera, UserPlus } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import Alert from '../components/common/Alert';
 import { HOSTEL_OPTIONS } from '../utils/constants';
@@ -17,11 +17,7 @@ export default function RegisterPage() {
     department: '',
     hostel: HOSTEL_OPTIONS[0],
     registration_number: '',
-    password: '',
-    confirmPassword: '',
   });
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [photoFile, setPhotoFile] = useState(null);
   const [photoPreview, setPhotoPreview] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -70,14 +66,6 @@ export default function RegisterPage() {
       setError('Please upload your student photograph.');
       return;
     }
-    if (form.password.length < 6) {
-      setError('Password must be at least 6 characters long.');
-      return;
-    }
-    if (form.password !== form.confirmPassword) {
-      setError('Passwords do not match.');
-      return;
-    }
 
     const payload = new FormData();
     payload.append('name', form.name.trim());
@@ -85,7 +73,6 @@ export default function RegisterPage() {
     payload.append('department', form.department.trim());
     payload.append('hostel', form.hostel);
     payload.append('registration_number', cleanReg);
-    payload.append('password', form.password);
     payload.append('photo', photoFile);
 
     setSubmitting(true);
@@ -117,7 +104,7 @@ export default function RegisterPage() {
             Create student account
           </h1>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Join your campus community to share and borrow everyday items.
+            No password needed — we verify your account with a 6-digit email OTP.
           </p>
         </div>
 
@@ -277,75 +264,13 @@ export default function RegisterPage() {
             </label>
           </div>
 
-          <div>
-            <label
-              htmlFor="reg-pass"
-              className="block text-sm font-medium text-slate-700 dark:text-slate-300"
-            >
-              Password
-            </label>
-            <div className="relative">
-              <input
-                id="reg-pass"
-                name="password"
-                type={showPassword ? 'text' : 'password'}
-                autoComplete="new-password"
-                required
-                minLength={6}
-                value={form.password}
-                onChange={(e) => setForm({ ...form, password: e.target.value })}
-                placeholder="At least 6 characters"
-                className={`${inputClass} pr-10`}
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword((prev) => !prev)}
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
-                className="absolute right-2.5 top-[calc(50%+3px)] -translate-y-1/2 rounded p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
-              >
-                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-              </button>
-            </div>
-          </div>
-
-          <div>
-            <label
-              htmlFor="reg-confirm"
-              className="block text-sm font-medium text-slate-700 dark:text-slate-300"
-            >
-              Confirm Password
-            </label>
-            <div className="relative">
-              <input
-                id="reg-confirm"
-                name="confirm_password"
-                type={showConfirmPassword ? 'text' : 'password'}
-                autoComplete="new-password"
-                required
-                minLength={6}
-                value={form.confirmPassword}
-                onChange={(e) => setForm({ ...form, confirmPassword: e.target.value })}
-                placeholder="Re-enter your password"
-                className={`${inputClass} pr-10`}
-              />
-              <button
-                type="button"
-                onClick={() => setShowConfirmPassword((prev) => !prev)}
-                aria-label={showConfirmPassword ? 'Hide password' : 'Show password'}
-                className="absolute right-2.5 top-[calc(50%+3px)] -translate-y-1/2 rounded p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
-              >
-                {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-              </button>
-            </div>
-          </div>
-
           <button
             type="submit"
             disabled={submitting}
             className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
             <UserPlus className="h-4 w-4" />
-            {submitting ? 'Creating account...' : 'Create account'}
+            {submitting ? 'Sending OTP...' : 'Continue with Email OTP'}
           </button>
         </form>
 
